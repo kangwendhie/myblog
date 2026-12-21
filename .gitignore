@@ -1,0 +1,11 @@
+# Dibuat installer / runtime — jangan di-commit
+cms/app/config.php
+cms/storage/installed.lock
+cms/storage/logs/*.log
+cms/storage/cache/*
+!cms/storage/cache/.gitkeep
+cms/uploads/*
+!cms/uploads/.htaccess
+!cms/uploads/index.html
+# Hasil build sementara
+dist/.build/

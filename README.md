@@ -1,1 +1,168 @@
-# myblog
+# MyBlog CMS
+
+CMS blog modern ala WordPress — ringan, cepat, dan aman — untuk **PHP 8** dan **MySQL/MariaDB**, siap dipasang di **aaPanel**.
+
+- Tidak butuh Composer, Node.js, atau framework: cukup unggah, ekstrak, lalu jalankan wizard instalasi.
+- Antarmuka admin & tema berbahasa Indonesia, responsif, dengan mode gelap.
+
+---
+
+## ✨ Fitur
+
+| Area | Fitur |
+|---|---|
+| **Konten** | Tulisan & halaman, editor visual (WYSIWYG) + mode HTML, draf, jadwal terbit, tulisan unggulan, ringkasan, slug/permalink otomatis, pratinjau draf |
+| **Taksonomi** | Kategori & tag (dengan halaman arsip masing-masing) |
+| **Media** | Pustaka media, unggah seret-&-lepas, thumbnail otomatis (GD), perkecil gambar besar, rotasi foto ponsel (EXIF), teks alt, PDF |
+| **Komentar** | Komentar bertingkat, moderasi, balas dari admin, anti-spam (honeypot + token waktu + batas kirim), Gravatar |
+| **Pengguna** | Peran Administrator / Editor / Penulis, profil & bio penulis, halaman arsip penulis |
+| **Tampilan** | Tema modern: hero, grid kartu, mode gelap/terang, menu ponsel, pencarian overlay (tekan `/`), progres baca, tombol bagikan, tulisan terkait, populer |
+| **Kustomisasi** | Warna aksen, logo, favicon, menu navigasi (seret untuk mengurutkan), tautan sosial, teks footer, kode `<head>`/footer (Analytics) |
+| **SEO** | Judul & deskripsi meta per tulisan dengan pratinjau Google, Open Graph/Twitter Card, canonical, `sitemap.xml`, `robots.txt`, RSS `/feed`, schema.org |
+| **Keamanan** | PDO prepared statements, `password_hash`, token CSRF, batas percobaan login (5×/15 menit), sanitasi HTML allowlist, PHP diblokir di `uploads/`, folder internal tertutup, sesi HttpOnly/SameSite |
+| **Dasbor** | Statistik, grafik tulisan 6 bulan, aktivitas, draf cepat, komentar terbaru, info sistem |
+
+## 🖥️ Kebutuhan server
+
+| Komponen | Minimum |
+|---|---|
+| PHP | **8.0** atau lebih baru (disarankan 8.1–8.3) |
+| Database | MySQL 5.7+ atau MariaDB 10.3+ |
+| Web server | Nginx (bawaan aaPanel) atau Apache / OpenLiteSpeed |
+| Ekstensi wajib | `pdo_mysql`, `mbstring`, `dom`/`xml`, `json` |
+| Ekstensi disarankan | `gd` (thumbnail), `intl` (slug huruf non-latin), `exif` (rotasi foto), `opcache` |
+
+Semua ekstensi wajib sudah aktif secara bawaan pada PHP 8.x di aaPanel.
+
+---
+
+## 📦 Isi paket
+
+Unduh **`dist/myblog-cms-1.0.0.zip`**. Isinya (diekstrak langsung ke root situs):
+
+```
+index.php            ← front controller (semua URL publik)
+.htaccess            ← aturan untuk Apache/OpenLiteSpeed
+admin/               ← panel admin  (https://domain/admin/)
+app/                 ← inti aplikasi (tertutup dari publik)
+install/             ← wizard instalasi (hapus setelah selesai)
+themes/default/      ← tema
+uploads/             ← file unggahan
+storage/             ← log & cache (tertutup dari publik)
+aapanel/
+  nginx-rewrite.conf ← aturan URL rewrite untuk Nginx aaPanel
+  setup.sh           ← skrip bantu via SSH (opsional)
+PANDUAN-INSTALASI.md ← dokumen ini
+```
+
+---
+
+## 🚀 Instalasi di aaPanel (langkah demi langkah)
+
+### 1. Pastikan PHP 8 & MySQL terpasang
+Di aaPanel buka **App Store** → pasang **Nginx**, **MySQL** (atau MariaDB), dan **PHP-8.x** (8.1/8.2/8.3).
+
+> Opsional tapi disarankan: **App Store → PHP-8.x → Setting → Install extensions** → pasang `fileinfo`, `intl`, `exif`, `opcache`.
+
+### 2. Buat website
+1. **Website → Add site**.
+2. **Domain**: `blog.domainanda.com` (atau domain Anda).
+3. **Database**: pilih **MySQL**, isi nama database, username, dan password (catat!). Charset **utf8mb4**.
+4. **PHP version**: pilih **PHP-8x**.
+5. Klik **Submit**.
+
+> Jika lupa membuat database di sini: **Databases → Add database**.
+
+### 3. Unggah & ekstrak paket
+1. **Files** → buka `/www/wwwroot/blog.domainanda.com/`.
+2. Hapus file bawaan `index.html` dan `404.html` (jangan hapus `.user.ini`).
+3. **Upload** → pilih `myblog-cms-1.0.0.zip`.
+4. Klik kanan file ZIP → **Unzip** → ekstrak ke folder yang sama.
+5. Pastikan `index.php` berada langsung di `/www/wwwroot/blog.domainanda.com/index.php` (bukan di subfolder).
+
+### 4. Pasang URL Rewrite (agar permalink cantik bekerja)
+1. **Website** → klik nama domain → **Conf** (Setting) → tab **URL rewrite**.
+2. Tempel **seluruh isi** file `aapanel/nginx-rewrite.conf`.
+3. Klik **Save**.
+
+> Server Apache/OpenLiteSpeed: tidak perlu langkah ini — `.htaccess` sudah disertakan.
+
+### 5. Izin folder
+Biasanya sudah benar setelah unzip. Jika wizard menyatakan folder tidak dapat ditulis, buka **Files** → klik kanan folder situs → **Permission** → owner **www**, izin **755**, centang *apply to subdirectories*. Atau via **Terminal**:
+
+```bash
+chown -R www:www /www/wwwroot/blog.domainanda.com
+```
+
+### 6. Jalankan wizard instalasi
+Buka **`http://blog.domainanda.com/install/`**:
+1. **Pemeriksaan server** — semua item wajib harus ✓.
+2. **Konfigurasi** — isi data database dari langkah 2 (host: `localhost`, port `3306`), judul situs, dan akun administrator. Wizard otomatis mendeteksi apakah URL rewrite aktif.
+3. **Selesai** — klik *Masuk ke dasbor*.
+
+### 7. Amankan
+- **Hapus folder `install/`** (Files → klik kanan → Delete).
+- Aktifkan **SSL**: Website → domain → **SSL** → *Let's Encrypt* → Apply, lalu nyalakan **Force HTTPS**.
+
+Selesai! 🎉 Panel admin: `https://blog.domainanda.com/admin/`
+
+---
+
+### ⚡ Cara cepat via SSH (opsional)
+Setelah langkah 1–2 (situs & database dibuat di aaPanel):
+
+```bash
+cd /root && unzip -o myblog-cms-1.0.0.zip -d myblog-pkg
+```
+
+```bash
+bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.0.0.zip
+```
+
+Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Nginx, mengatur izin `www:www`, lalu me-reload Nginx. Lanjutkan ke langkah 6.
+
+---
+
+## ❓ Pemecahan masalah
+
+| Gejala | Solusi |
+|---|---|
+| Halaman tulisan **404** tetapi beranda tampil | URL rewrite belum dipasang (langkah 4). Alternatif: **Pengaturan → Lanjutan → Permalink → Tanpa rewrite** (`/index.php/judul`). |
+| **“Folder app/ tidak dapat ditulis”** | Jalankan `chown -R www:www /www/wwwroot/domain` (langkah 5). |
+| **“Gagal terhubung ke database”** | Periksa nama DB, user, password di *Databases* aaPanel. Host gunakan `localhost`. |
+| Unggah gambar gagal / file besar | **App Store → PHP-8.x → Setting → Configuration**: naikkan `upload_max_filesize` & `post_max_size` (mis. 32M). Juga **Pengaturan → Lanjutan → Batas ukuran unggah**. |
+| Thumbnail tidak dibuat | Pasang ekstensi `gd` / pastikan aktif (biasanya bawaan). |
+| Terkunci setelah salah kata sandi | Tunggu 15 menit, atau kosongkan tabel `mb_login_attempts` lewat phpMyAdmin. |
+| Lupa kata sandi admin | phpMyAdmin → tabel `mb_users` → ubah kolom `password` dengan hash dari `php -r "echo password_hash('SandiBaru123', PASSWORD_DEFAULT);"` |
+| Ingin melihat detail error | Ubah `'debug' => true` di `app/config.php` (kembalikan ke `false` setelahnya). Log: `storage/logs/php-error.log`. |
+| Dipasang di subfolder (mis. `/blog`) | Didukung. Di aturan rewrite ganti `location /` menjadi `location /blog/ { try_files $uri $uri/ /blog/index.php?$query_string; }` dan sesuaikan prefix `location ^~ /blog/app/` dst. |
+
+## 🔄 Memperbarui & backup
+- **Backup**: aaPanel → *Cron* → tambahkan *Backup Site* dan *Backup Database* terjadwal. Yang perlu dicadangkan: database + folder `uploads/` + `app/config.php`.
+- **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`.
+
+## 🧑‍💻 Pengembangan
+
+```bash
+./build.sh
+```
+
+Perintah di atas memeriksa sintaks semua file PHP lalu membuat `dist/myblog-cms-<versi>.zip` dan berkas checksum `.sha256`.
+
+Struktur kode:
+
+```
+cms/app/bootstrap.php   inisialisasi (config, sesi, error handler)
+cms/app/functions.php   DB (q(), db_insert()), URL, keamanan, format
+cms/app/auth.php        login, peran, rate limit
+cms/app/content.php     query tulisan/kategori/komentar
+cms/app/media.php       unggah & olah gambar
+cms/app/frontend.php    router publik, komentar, feed, sitemap
+cms/admin/              panel admin (router ?p=halaman)
+cms/themes/default/     templates/, partials/, assets/
+```
+
+Membuat tema sendiri: salin `themes/default` ke `themes/nama-tema`, ubah sesuka hati, lalu set nilai `theme` di tabel `mb_settings`.
+
+## Lisensi
+MIT — bebas digunakan dan dimodifikasi.

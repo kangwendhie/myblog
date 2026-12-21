@@ -1,0 +1,234 @@
+<?php
+declare(strict_types=1);
+
+defined('MB_ADMIN') || exit;
+
+$tab = in_array($_GET['tab'] ?? '', ['general', 'appearance', 'menu', 'reading', 'advanced', 'system'], true) ? (string) $_GET['tab'] : 'general';
+
+$fields = [
+    'general'    => ['site_title', 'site_tagline', 'site_description', 'timezone', 'site_language'],
+    'appearance' => ['accent_color', 'default_theme_mode', 'logo_media_id', 'favicon_media_id', 'footer_text',
+        'social_facebook', 'social_instagram', 'social_x', 'social_youtube', 'social_tiktok', 'social_linkedin', 'social_github'],
+    'menu'       => ['menu'],
+    'reading'    => ['posts_per_page', 'show_hero', 'comments_enabled', 'comments_moderation'],
+    'advanced'   => ['permalink_mode', 'max_upload_mb', 'header_code', 'footer_code'],
+];
+$checkboxes = ['show_hero', 'comments_enabled', 'comments_moderation'];
+
+if (is_post() && isset($fields[$tab])) {
+    $errors = [];
+    foreach ($fields[$tab] as $f) {
+        $v = in_array($f, $checkboxes, true) ? (isset($_POST[$f]) ? '1' : '0') : trim((string) ($_POST[$f] ?? ''));
+        switch ($f) {
+            case 'site_title':
+                if ($v === '') {
+                    $errors[] = 'Judul situs wajib diisi.';
+                    continue 2;
+                }
+                $v = mb_substr(strip_tags($v), 0, 120);
+                break;
+            case 'site_tagline':
+            case 'site_description':
+            case 'footer_text':
+                $v = mb_substr(strip_tags($v), 0, 500);
+                break;
+            case 'timezone':
+                $v = in_array($v, timezone_identifiers_list(), true) ? $v : 'Asia/Jakarta';
+                break;
+            case 'site_language':
+                $v = preg_match('/^[a-z]{2}(-[A-Z]{2})?$/', $v) ? $v : 'id';
+                break;
+            case 'accent_color':
+                $v = preg_match('/^#[0-9a-fA-F]{6}$/', $v) ? strtolower($v) : '#4f46e5';
+                break;
+            case 'default_theme_mode':
+                $v = in_array($v, ['auto', 'light', 'dark'], true) ? $v : 'auto';
+                break;
+            case 'logo_media_id':
+            case 'favicon_media_id':
+                $v = (string) max(0, (int) $v);
+                break;
+            case 'posts_per_page':
+                $v = (string) max(1, min(50, (int) $v));
+                break;
+            case 'max_upload_mb':
+                $v = (string) max(1, min(256, (int) $v));
+                break;
+            case 'permalink_mode':
+                $v = $v === 'pathinfo' ? 'pathinfo' : 'pretty';
+                break;
+            case 'menu':
+                $items = json_decode($v, true);
+                $clean = [];
+                foreach (is_array($items) ? $items : [] as $it) {
+                    $label = mb_substr(trim(strip_tags((string) ($it['label'] ?? ''))), 0, 60);
+                    $link = trim((string) ($it['url'] ?? ''));
+                    if ($label === '' || $link === '' || preg_match('#^\s*(javascript|data|vbscript):#i', $link)) {
+                        continue;
+                    }
+                    $clean[] = ['label' => $label, 'url' => mb_substr($link, 0, 500), 'new_tab' => !empty($it['new_tab'])];
+                }
+                $v = json_encode($clean, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                break;
+            default:
+                if (str_starts_with($f, 'social_') && $v !== '' && !preg_match('#^https?://#i', $v)) {
+                    $errors[] = 'Tautan sosial harus diawali https://';
+                    continue 2;
+                }
+        }
+        update_setting($f, (string) $v);
+    }
+    foreach ($errors as $er) {
+        flash($er, 'error');
+    }
+    if (!$errors) {
+        flash('Pengaturan disimpan.');
+    }
+    redirect(admin_url('settings', ['tab' => $tab]));
+}
+
+$s = settings_all(true);
+$val = static fn (string $k, string $d = '') => (string) ($s[$k] ?? $d);
+$mediaThumb = static function (int $id): ?string {
+    $m = $id ? q_one('SELECT * FROM {media} WHERE id = ?', [$id]) : null;
+    return $m ? media_url($m, true) : null;
+};
+$tabs = ['general' => 'Umum', 'appearance' => 'Tampilan', 'menu' => 'Menu', 'reading' => 'Membaca & komentar', 'advanced' => 'Lanjutan', 'system' => 'Info sistem'];
+
+admin_header('Pengaturan', 'settings');
+?>
+<nav class="tabs tabs-lg">
+  <?php foreach ($tabs as $k => $l): ?><a href="<?= e(admin_url('settings', ['tab' => $k])) ?>" class="<?= $tab === $k ? 'is-active' : '' ?>"><?= e($l) ?></a><?php endforeach; ?>
+</nav>
+
+<?php if ($tab === 'system'): ?>
+  <?php
+  $ext = ['pdo_mysql', 'mbstring', 'dom', 'gd', 'intl', 'exif', 'fileinfo', 'opcache' => 'Zend OPcache'];
+  $dbv = (string) q_val('SELECT VERSION()');
+  $rows = [
+      'Versi MyBlog CMS' => MB_VERSION,
+      'Versi PHP' => PHP_VERSION . ' (' . PHP_SAPI . ')',
+      'Database' => $dbv,
+      'Server' => (string) ($_SERVER['SERVER_SOFTWARE'] ?? '-'),
+      'upload_max_filesize' => (string) ini_get('upload_max_filesize'),
+      'post_max_size' => (string) ini_get('post_max_size'),
+      'memory_limit' => (string) ini_get('memory_limit'),
+      'max_execution_time' => ini_get('max_execution_time') . ' detik',
+      'Zona waktu' => date_default_timezone_get() . ' (' . date('d M Y H:i') . ')',
+      'Folder uploads dapat ditulis' => is_writable(MB_ROOT . '/uploads') ? 'Ya' : 'TIDAK',
+      'Folder install/ masih ada' => is_dir(MB_ROOT . '/install') ? 'Ya — sebaiknya dihapus!' : 'Tidak (aman)',
+      'Base path' => base_path() === '' ? '/' : base_path(),
+  ];
+  ?>
+  <div class="grid-2">
+    <section class="panel">
+      <div class="panel-head"><h3>Lingkungan server</h3></div>
+      <table class="kv"><?php foreach ($rows as $k => $v): ?><tr><th><?= e($k) ?></th><td><?= e($v) ?></td></tr><?php endforeach; ?></table>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h3>Ekstensi PHP</h3></div>
+      <table class="kv">
+        <?php foreach ($ext as $k => $name): $n = is_int($k) ? $name : $k; $loaded = extension_loaded(is_int($k) ? $name : $name); ?>
+          <tr><th><?= e($n) ?></th><td><?= $loaded ? badge('Aktif', 'success') : badge('Tidak ada', 'warning') ?></td></tr>
+        <?php endforeach; ?>
+      </table>
+      <p class="muted small">Ekstensi dipasang di aaPanel: App Store → PHP 8.x → Setting → Install extensions.</p>
+    </section>
+  </div>
+<?php else: ?>
+<form method="post" class="panel settings-form" data-unsaved>
+  <?= csrf_field() ?>
+  <?php if ($tab === 'general'): ?>
+    <div class="form-grid">
+      <label class="field"><span>Judul situs</span><input type="text" name="site_title" required value="<?= e($val('site_title')) ?>"></label>
+      <label class="field"><span>Slogan</span><input type="text" name="site_tagline" value="<?= e($val('site_tagline')) ?>"></label>
+      <label class="field span-2"><span>Deskripsi situs <small class="muted">(untuk SEO & footer)</small></span><textarea name="site_description" rows="3"><?= e($val('site_description')) ?></textarea></label>
+      <label class="field"><span>Zona waktu</span>
+        <select name="timezone">
+          <?php foreach (['Asia/Jakarta' => 'WIB — Asia/Jakarta', 'Asia/Makassar' => 'WITA — Asia/Makassar', 'Asia/Jayapura' => 'WIT — Asia/Jayapura'] as $tz => $tl): ?>
+            <option value="<?= e($tz) ?>" <?= $val('timezone') === $tz ? 'selected' : '' ?>><?= e($tl) ?></option>
+          <?php endforeach; ?>
+          <optgroup label="Lainnya">
+            <?php foreach (timezone_identifiers_list() as $tz): if (in_array($tz, ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'], true)) { continue; } ?>
+              <option value="<?= e($tz) ?>" <?= $val('timezone') === $tz ? 'selected' : '' ?>><?= e($tz) ?></option>
+            <?php endforeach; ?>
+          </optgroup>
+        </select></label>
+      <label class="field"><span>Kode bahasa</span><input type="text" name="site_language" value="<?= e($val('site_language', 'id')) ?>" placeholder="id"></label>
+    </div>
+
+  <?php elseif ($tab === 'appearance'): ?>
+    <div class="form-grid">
+      <label class="field"><span>Warna aksen</span>
+        <span class="color-row"><input type="color" value="<?= e($val('accent_color', '#4f46e5')) ?>" data-color-sync="accent_color"><input type="text" name="accent_color" value="<?= e($val('accent_color', '#4f46e5')) ?>" pattern="#[0-9a-fA-F]{6}"></span>
+        <span class="swatches"><?php foreach (['#4f46e5', '#2563eb', '#0891b2', '#059669', '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#7c3aed', '#111827'] as $c): ?><button type="button" style="background:<?= $c ?>" data-swatch="<?= $c ?>" aria-label="<?= $c ?>"></button><?php endforeach; ?></span></label>
+      <label class="field"><span>Mode tampilan bawaan</span>
+        <select name="default_theme_mode">
+          <option value="auto" <?= $val('default_theme_mode') === 'auto' ? 'selected' : '' ?>>Otomatis (ikuti perangkat)</option>
+          <option value="light" <?= $val('default_theme_mode') === 'light' ? 'selected' : '' ?>>Terang</option>
+          <option value="dark" <?= $val('default_theme_mode') === 'dark' ? 'selected' : '' ?>>Gelap</option>
+        </select></label>
+      <?php foreach (['logo_media_id' => 'Logo', 'favicon_media_id' => 'Favicon'] as $k => $l): $thumb = $mediaThumb((int) $val($k, '0')); ?>
+        <div class="field"><span><?= $l ?></span>
+          <div class="featured featured-sm" data-featured>
+            <input type="hidden" name="<?= $k ?>" value="<?= (int) $val($k, '0') ?>" data-featured-input>
+            <button type="button" class="featured-pick" data-featured-pick><?php if ($thumb): ?><img src="<?= e($thumb) ?>" alt=""><?php else: ?><span><?= icon('media', 22) ?><br>Pilih <?= strtolower($l) ?></span><?php endif; ?></button>
+            <button type="button" class="link-btn danger" data-featured-remove <?= $thumb ? '' : 'hidden' ?>>Hapus</button>
+          </div></div>
+      <?php endforeach; ?>
+      <label class="field span-2"><span>Teks footer <small class="muted">— gunakan {year} untuk tahun berjalan</small></span><input type="text" name="footer_text" value="<?= e($val('footer_text')) ?>"></label>
+      <h3 class="span-2 form-sub">Tautan media sosial</h3>
+      <?php foreach (['facebook' => 'Facebook', 'instagram' => 'Instagram', 'x' => 'X / Twitter', 'youtube' => 'YouTube', 'tiktok' => 'TikTok', 'linkedin' => 'LinkedIn', 'github' => 'GitHub'] as $k => $l): ?>
+        <label class="field"><span><?= e($l) ?></span><input type="url" name="social_<?= $k ?>" value="<?= e($val('social_' . $k)) ?>" placeholder="https://"></label>
+      <?php endforeach; ?>
+    </div>
+
+  <?php elseif ($tab === 'menu'): ?>
+    <p class="muted">Atur menu navigasi utama. Untuk halaman internal cukup tulis slug (contoh: <code>tentang</code>, <code>category/umum</code>) atau <code>/</code> untuk beranda.</p>
+    <input type="hidden" name="menu" value="<?= e($val('menu', '[]')) ?>" data-menu-input>
+    <div class="menu-editor" data-menu-editor></div>
+    <div class="row-gap mt">
+      <button type="button" class="btn btn-ghost btn-sm" data-menu-add><?= icon('plus') ?> Tambah item</button>
+      <select data-menu-quick class="btn-sm">
+        <option value="">+ Tambah dari halaman/kategori…</option>
+        <?php foreach (get_posts(['type' => 'page', 'limit' => 100, 'order' => 'menu'])['items'] as $pgItem): ?>
+          <option value="<?= e($pgItem['slug']) ?>" data-label="<?= e($pgItem['title']) ?>">Halaman: <?= e($pgItem['title']) ?></option>
+        <?php endforeach; ?>
+        <?php foreach (get_terms('category') as $c): ?>
+          <option value="category/<?= e($c['slug']) ?>" data-label="<?= e($c['name']) ?>">Kategori: <?= e($c['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+
+  <?php elseif ($tab === 'reading'): ?>
+    <div class="form-grid">
+      <label class="field"><span>Jumlah tulisan per halaman</span><input type="number" name="posts_per_page" min="1" max="50" value="<?= e($val('posts_per_page', '9')) ?>"></label>
+      <div></div>
+      <label class="check span-2"><input type="checkbox" name="show_hero" value="1" <?= $val('show_hero', '1') === '1' ? 'checked' : '' ?>> Tampilkan tulisan unggulan besar (hero) di beranda</label>
+      <h3 class="span-2 form-sub">Komentar</h3>
+      <label class="check span-2"><input type="checkbox" name="comments_enabled" value="1" <?= $val('comments_enabled', '1') === '1' ? 'checked' : '' ?>> Aktifkan komentar di seluruh situs</label>
+      <label class="check span-2"><input type="checkbox" name="comments_moderation" value="1" <?= $val('comments_moderation', '1') === '1' ? 'checked' : '' ?>> Komentar harus disetujui dahulu (kecuali dari pengirim yang pernah disetujui)</label>
+    </div>
+
+  <?php elseif ($tab === 'advanced'): ?>
+    <div class="form-grid">
+      <label class="field span-2"><span>Struktur permalink</span>
+        <select name="permalink_mode">
+          <option value="pretty" <?= $val('permalink_mode') === 'pretty' ? 'selected' : '' ?>>Cantik — <?= e(site_origin() . url('judul-tulisan')) ?></option>
+          <option value="pathinfo" <?= $val('permalink_mode') === 'pathinfo' ? 'selected' : '' ?>>Tanpa rewrite — <?= e(site_origin() . url('index.php/judul-tulisan')) ?></option>
+        </select>
+        <small class="muted">Mode “Cantik” membutuhkan aturan URL Rewrite di aaPanel (lihat README).</small></label>
+      <label class="field"><span>Batas ukuran unggah (MB)</span><input type="number" name="max_upload_mb" min="1" max="256" value="<?= e($val('max_upload_mb', '8')) ?>">
+        <small class="muted">Juga dibatasi PHP: upload_max_filesize = <?= e(ini_get('upload_max_filesize')) ?></small></label>
+      <div></div>
+      <label class="field span-2"><span>Kode di &lt;head&gt; <small class="muted">— Google Analytics, verifikasi Search Console, dsb.</small></span>
+        <textarea name="header_code" rows="5" class="code" spellcheck="false"><?= e($val('header_code')) ?></textarea></label>
+      <label class="field span-2"><span>Kode sebelum &lt;/body&gt;</span>
+        <textarea name="footer_code" rows="5" class="code" spellcheck="false"><?= e($val('footer_code')) ?></textarea></label>
+    </div>
+  <?php endif; ?>
+  <div class="form-actions"><button class="btn" type="submit">Simpan pengaturan</button></div>
+</form>
+<?php endif; ?>
+<?= media_modal() ?>
+<?php admin_footer();

@@ -1,0 +1,56 @@
+<?php
+/**
+ * MyBlog CMS — panel admin (router).
+ * URL: /admin/?p=halaman
+ */
+declare(strict_types=1);
+
+define('MB_ROOT', dirname(__DIR__));
+define('MB_ADMIN', true);
+require MB_ROOT . '/app/bootstrap.php';
+require __DIR__ . '/layout.php';
+
+header('X-Frame-Options: SAMEORIGIN');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+header('Cache-Control: no-store');
+
+$page = preg_replace('/[^a-z\-]/', '', (string) ($_GET['p'] ?? 'dashboard')) ?: 'dashboard';
+
+if ($page === 'login') {
+    require __DIR__ . '/pages/login.php';
+    exit;
+}
+if ($page === 'logout') {
+    if (is_post()) {
+        verify_csrf();
+        logout();
+    }
+    redirect(url('admin/?p=login'));
+}
+
+/** [file, peran minimum] */
+$routes = [
+    'dashboard'  => ['dashboard.php', 'author'],
+    'posts'      => ['posts.php', 'author'],
+    'post-edit'  => ['post-edit.php', 'author'],
+    'terms'      => ['terms.php', 'editor'],
+    'media'      => ['media.php', 'author'],
+    'media-api'  => ['media-api.php', 'author'],
+    'comments'   => ['comments.php', 'editor'],
+    'users'      => ['users.php', 'admin'],
+    'user-edit'  => ['user-edit.php', 'admin'],
+    'profile'    => ['profile.php', 'author'],
+    'settings'   => ['settings.php', 'admin'],
+];
+
+if (!isset($routes[$page])) {
+    http_response_code(404);
+    $page = 'dashboard';
+}
+[$file, $role] = $routes[$page];
+$me = require_login($role);
+if (is_post()) {
+    verify_csrf();
+}
+require __DIR__ . '/pages/' . $file;
