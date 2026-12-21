@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 defined('MB_ADMIN') || exit;
 
-$tab = in_array($_GET['tab'] ?? '', ['general', 'appearance', 'menu', 'reading', 'advanced', 'system'], true) ? (string) $_GET['tab'] : 'general';
+$tab = in_array($_GET['tab'] ?? '', ['general', 'appearance', 'menu', 'reading', 'advanced', 'performance', 'system'], true) ? (string) $_GET['tab'] : 'general';
 
 $fields = [
     'general'    => ['site_title', 'site_tagline', 'site_description', 'timezone', 'site_language'],
@@ -14,6 +14,22 @@ $fields = [
     'advanced'   => ['permalink_mode', 'max_upload_mb', 'header_code', 'footer_code'],
 ];
 $checkboxes = ['show_hero', 'comments_enabled', 'comments_moderation'];
+
+if (is_post() && $tab === 'performance') {
+    if (($_POST['action'] ?? '') === 'purge') {
+        $n = mb_page_cache_purge();
+        flash("Cache dibersihkan ($n halaman).");
+    } else {
+        $ttl = (int) ($_POST['cache_ttl'] ?? 600);
+        $ttl = in_array($ttl, [300, 600, 1800, 3600], true) ? $ttl : 600;
+        if (mb_pc_config_write(isset($_POST['cache_enabled']), $ttl)) {
+            flash('Pengaturan performa disimpan.');
+        } else {
+            flash('Gagal menulis storage/cache/page-cache.json. Periksa izin folder storage/.', 'error');
+        }
+    }
+    redirect(admin_url('settings', ['tab' => 'performance']));
+}
 
 if (is_post() && isset($fields[$tab])) {
     $errors = [];
@@ -93,7 +109,7 @@ $mediaThumb = static function (int $id): ?string {
     $m = $id ? q_one('SELECT * FROM {media} WHERE id = ?', [$id]) : null;
     return $m ? media_url($m, true) : null;
 };
-$tabs = ['general' => 'Umum', 'appearance' => 'Tampilan', 'menu' => 'Menu', 'reading' => 'Membaca & komentar', 'advanced' => 'Lanjutan', 'system' => 'Info sistem'];
+$tabs = ['general' => 'Umum', 'appearance' => 'Tampilan', 'menu' => 'Menu', 'reading' => 'Membaca & komentar', 'advanced' => 'Lanjutan', 'performance' => 'Performa', 'system' => 'Info sistem'];
 
 admin_header('Pengaturan', 'settings');
 ?>
@@ -101,7 +117,60 @@ admin_header('Pengaturan', 'settings');
   <?php foreach ($tabs as $k => $l): ?><a href="<?= e(admin_url('settings', ['tab' => $k])) ?>" class="<?= $tab === $k ? 'is-active' : '' ?>"><?= e($l) ?></a><?php endforeach; ?>
 </nav>
 
-<?php if ($tab === 'system'): ?>
+<?php if ($tab === 'performance'): ?>
+  <?php
+  $pc = mb_pc_config();
+  $pcs = mb_page_cache_stats();
+  $pending = mb_pending_image_count();
+  $webpOk = extension_loaded('gd') && mb_webp_supported();
+  $cacheWritable = is_dir(MB_ROOT . '/storage') && is_writable(MB_ROOT . '/storage');
+  ?>
+  <div class="grid-2">
+    <section class="panel">
+      <div class="panel-head"><h3>Cache halaman</h3></div>
+      <p class="muted small">Pengunjung yang tidak login menerima halaman HTML siap saji tanpa query database,
+        sehingga situs tetap cepat walau ramai. Cache dibersihkan otomatis setiap kali Anda menyimpan sesuatu di panel admin
+        dan saat komentar baru terbit. Tulisan terjadwal muncul paling lambat setelah masa simpan berakhir.</p>
+      <form method="post" class="form-grid">
+        <?= csrf_field() ?>
+        <label class="check span-2"><input type="checkbox" name="cache_enabled" value="1" <?= $pc['enabled'] ? 'checked' : '' ?>> Aktifkan cache halaman</label>
+        <label class="field"><span>Masa simpan</span>
+          <select name="cache_ttl">
+            <?php foreach ([300 => '5 menit', 600 => '10 menit', 1800 => '30 menit', 3600 => '1 jam'] as $sec => $label): ?>
+              <option value="<?= $sec ?>" <?= $pc['ttl'] === $sec ? 'selected' : '' ?>><?= e($label) ?></option>
+            <?php endforeach; ?>
+          </select></label>
+        <div></div>
+        <div class="span-2"><button class="btn" type="submit">Simpan</button></div>
+      </form>
+      <table class="kv" style="margin-top:20px">
+        <tr><th>Status</th><td><?= $pc['enabled'] ? badge('Aktif', 'success') : badge('Nonaktif', 'warning') ?></td></tr>
+        <tr><th>Halaman tersimpan</th><td><?= (int) $pcs['files'] ?> (<?= e(human_size($pcs['bytes'])) ?>)</td></tr>
+        <tr><th>Folder storage/ dapat ditulis</th><td><?= $cacheWritable ? 'Ya' : badge('TIDAK', 'warning') ?></td></tr>
+      </table>
+      <form method="post" class="form-actions">
+        <?= csrf_field() ?><input type="hidden" name="action" value="purge">
+        <button class="btn btn-ghost" type="submit">Bersihkan cache sekarang</button>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h3>Gambar responsif &amp; WebP</h3></div>
+      <p class="muted small">Setiap gambar yang diunggah dibuatkan beberapa ukuran (720px, 1200px, asli) dan salinan WebP
+        yang lebih ringan. Browser memilih ukuran yang paling pas dengan layar pengunjung, juga untuk gambar di dalam isi tulisan.</p>
+      <table class="kv">
+        <tr><th>Dukungan WebP (GD)</th><td><?= $webpOk ? badge('Tersedia', 'success') : badge('Tidak tersedia', 'warning') ?></td></tr>
+        <tr><th>Gambar lama belum dioptimalkan</th><td data-optimize-count><?= $pending ?></td></tr>
+      </table>
+      <?php if (!$webpOk): ?>
+        <p class="muted small">Tanpa WebP, ukuran responsif tetap dibuat dalam format aslinya. Aktifkan GD dengan dukungan WebP di aaPanel: App Store → PHP 8.x → Setting → Install extensions.</p>
+      <?php endif; ?>
+      <div class="form-actions">
+        <button class="btn btn-ghost" type="button" data-optimize <?= $pending ? '' : 'disabled' ?>>Optimalkan gambar lama</button>
+        <span class="muted small" data-optimize-status></span>
+      </div>
+    </section>
+  </div>
+<?php elseif ($tab === 'system'): ?>
   <?php
   $ext = ['pdo_mysql', 'mbstring', 'dom', 'gd', 'intl', 'exif', 'fileinfo', 'opcache' => 'Zend OPcache'];
   $dbv = (string) q_val('SELECT VERSION()');

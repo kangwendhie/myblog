@@ -378,3 +378,30 @@
     render();
   }
 })();
+
+/* ---------- Optimalkan gambar lama (Pengaturan → Performa) ---------- */
+(function () {
+  var btn = document.querySelector('[data-optimize]');
+  if (!btn || !window.MB) return;
+  var count = document.querySelector('[data-optimize-count]');
+  var status = document.querySelector('[data-optimize-status]');
+  var total = 0;
+  function step() {
+    var fd = new FormData();
+    fd.append('action', 'optimize');
+    fd.append('_csrf', window.MB.csrf);
+    fetch(window.MB.api, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error || 'Gagal');
+        total += res.done;
+        count.textContent = res.remaining;
+        status.textContent = total + ' gambar diproses…';
+        if (res.remaining > 0 && res.done > 0) { step(); return; }
+        status.textContent = 'Selesai: ' + total + ' gambar dioptimalkan.';
+        btn.disabled = res.remaining === 0;
+      })
+      .catch(function (err) { status.textContent = 'Terhenti: ' + err.message; btn.disabled = false; });
+  }
+  btn.addEventListener('click', function () { btn.disabled = true; status.textContent = 'Memproses…'; step(); });
+})();

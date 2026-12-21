@@ -3,7 +3,7 @@
 /** @var ?array $hero @var array $posts @var array $pg @var array $popular */
 $cats = array_slice(get_terms('category', true), 0, 8);
 ?>
-<?php if ($hero): $himg = post_image($hero, 'full'); $hcat = $hero['categories'][0] ?? null; ?>
+<?php if ($hero): $himg = post_picture($hero, '(max-width: 900px) 100vw, 640px', false); $hcat = $hero['categories'][0] ?? null; ?>
 <section class="hero">
   <div class="container hero-grid">
     <div class="hero-text">
@@ -20,7 +20,7 @@ $cats = array_slice(get_terms('category', true), 0, 8);
     </div>
     <a class="hero-media" href="<?= e(post_url($hero)) ?>" tabindex="-1" aria-hidden="true">
       <?php if ($himg): ?>
-        <img src="<?= e($himg) ?>" alt="<?= e($hero['img_alt'] ?: $hero['title']) ?>">
+        <?= $himg ?>
       <?php else: ?>
         <span class="ph" style="<?= e(placeholder_style($hero)) ?>"><?= e(initials($hero['title'])) ?></span>
       <?php endif; ?>

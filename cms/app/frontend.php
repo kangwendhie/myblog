@@ -59,7 +59,13 @@ function render(string $template, array $vars = [], int $status = 200): void
 
 function mb_dispatch(): void
 {
-    $route = request_route();
+    $capturing = mb_page_cache_begin();
+    mb_route(request_route());
+    mb_page_cache_end($capturing, $GLOBALS['MB_PC_META'] ?? []);
+}
+
+function mb_route(string $route): void
+{
     $seg = $route === '' ? [] : explode('/', $route);
 
     // Paginasi: .../page/2
@@ -75,14 +81,14 @@ function mb_dispatch(): void
         case $first === '':
             page_home($page);
             return;
-        case $first === 'category' && isset($seg[1]):
-        case $first === 'tag' && isset($seg[1]):
+        case $first === 'category' && count($seg) === 2:
+        case $first === 'tag' && count($seg) === 2:
             page_term($first, $seg[1], $page);
             return;
-        case $first === 'author' && isset($seg[1]):
+        case $first === 'author' && count($seg) === 2:
             page_author($seg[1], $page);
             return;
-        case $first === 'search':
+        case $first === 'search' && count($seg) === 1:
             page_search($page);
             return;
         case $first === 'feed' && count($seg) === 1:
@@ -122,6 +128,10 @@ function page_home(int $page): void
     }
     $total = (int) get_posts(['limit' => 0, 'exclude' => $exclude])['total'];
     $pg = paginate($total, per_page(), $page);
+    if ($page > $pg['pages']) {
+        page_404(); // halaman di luar jangkauan (juga mencegah cache tak terbatas)
+        return;
+    }
     $posts = get_posts(['limit' => $pg['limit'], 'offset' => $pg['offset'], 'exclude' => $exclude])['items'];
 
     $tagline = (string) setting('site_tagline', '');
@@ -149,6 +159,10 @@ function page_term(string $type, string $slug, int $page): void
     $key = $type === 'category' ? 'category' : 'tag';
     $total = get_posts([$key => $term['id'], 'limit' => 0])['total'];
     $pg = paginate($total, per_page(), $page);
+    if ($page > $pg['pages']) {
+        page_404(); // halaman di luar jangkauan (juga mencegah cache tak terbatas)
+        return;
+    }
     $posts = get_posts([$key => $term['id'], 'limit' => $pg['limit'], 'offset' => $pg['offset']])['items'];
     render('archive', [
         'kicker'  => $type === 'category' ? 'Kategori' : 'Tag',
@@ -174,6 +188,10 @@ function page_author(string $username, int $page): void
     }
     $total = get_posts(['author' => $author['id'], 'limit' => 0])['total'];
     $pg = paginate($total, per_page(), $page);
+    if ($page > $pg['pages']) {
+        page_404(); // halaman di luar jangkauan (juga mencegah cache tak terbatas)
+        return;
+    }
     $posts = get_posts(['author' => $author['id'], 'limit' => $pg['limit'], 'offset' => $pg['offset']])['items'];
     render('archive', [
         'kicker'  => 'Penulis',
@@ -230,12 +248,10 @@ function page_single(string $slug): void
         return;
     }
 
-    // Hitung kunjungan (sekali per sesi).
-    $seen = $_SESSION['seen'] ?? [];
-    if (!in_array((int) $post['id'], $seen, true) && $post['status'] === 'published') {
-        q('UPDATE {posts} SET views = views + 1 WHERE id = ?', [(int) $post['id']]);
-        $seen[] = (int) $post['id'];
-        $_SESSION['seen'] = array_slice($seen, -200);
+    // Hitung kunjungan (sekali per hari per pengunjung; juga saat dari cache).
+    if ($post['status'] === 'published' && !is_scheduled($post)) {
+        mb_count_view((int) $post['id']);
+        $GLOBALS['MB_PC_META'] = ['post_id' => (int) $post['id']];
     }
 
     $isPage = $post['type'] === 'page';
@@ -307,7 +323,11 @@ function comment_token_valid(string $token): bool
 function handle_comment_submit(array $post): void
 {
     $back = post_url($post) . '#comments';
-    verify_csrf();
+    // Pengunjung anonim tidak memiliki sesi (halaman dari cache), jadi
+    // perlindungannya memakai token waktu + honeypot + batas per IP.
+    if (session_status() === PHP_SESSION_ACTIVE && current_user()) {
+        verify_csrf();
+    }
     if ((int) $post['allow_comments'] !== 1 || setting('comments_enabled', '1') !== '1') {
         flash('Komentar ditutup untuk tulisan ini.', 'error');
         redirect($back);
@@ -317,7 +337,9 @@ function handle_comment_submit(array $post): void
         flash('Komentar tidak dapat diproses. Silakan coba lagi.', 'error');
         redirect($back);
     }
-    if (time() - (int) ($_SESSION['last_comment'] ?? 0) < 20) {
+    $lastByIp = (string) q_val('SELECT MAX(created_at) FROM {comments} WHERE ip = ?', [client_ip()]);
+    if (time() - (int) ($_SESSION['last_comment'] ?? 0) < 20
+        || ($lastByIp !== '' && time() - (int) strtotime($lastByIp) < 20)) {
         flash('Mohon tunggu sebentar sebelum mengirim komentar lagi.', 'error');
         redirect($back);
     }
@@ -343,6 +365,7 @@ function handle_comment_submit(array $post): void
     }
     if ($err) {
         flash($err, 'error');
+        mb_ensure_session();
         $_SESSION['comment_old'] = ['name' => $name, 'email' => $email, 'url' => $site, 'content' => $content];
         redirect($back);
     }
@@ -372,9 +395,13 @@ function handle_comment_submit(array $post): void
         'user_agent'   => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
         'created_at'   => now(),
     ]);
+    mb_ensure_session();
     $_SESSION['last_comment'] = time();
     $_SESSION['comment_author'] = ['name' => $name, 'email' => $email, 'url' => $site];
     unset($_SESSION['comment_old']);
+    if ($status === 'approved') {
+        mb_page_cache_purge();
+    }
     flash($status === 'approved' ? 'Terima kasih! Komentar Anda telah terbit.' : 'Terima kasih! Komentar Anda menunggu moderasi.');
     redirect($back);
 }

@@ -13,13 +13,14 @@ CMS blog modern ala WordPress — ringan, cepat, dan aman — untuk **PHP 8** da
 |---|---|
 | **Konten** | Tulisan & halaman, editor visual (WYSIWYG) + mode HTML, draf, jadwal terbit, tulisan unggulan, ringkasan, slug/permalink otomatis, pratinjau draf |
 | **Taksonomi** | Kategori & tag (dengan halaman arsip masing-masing) |
-| **Media** | Pustaka media, unggah seret-&-lepas, thumbnail otomatis (GD), perkecil gambar besar, rotasi foto ponsel (EXIF), teks alt, PDF |
+| **Media** | Pustaka media, unggah seret-&-lepas, thumbnail otomatis (GD), gambar responsif (`srcset` 720/1200/asli) + salinan **WebP**, perkecil gambar besar, rotasi foto ponsel (EXIF), teks alt, PDF |
 | **Komentar** | Komentar bertingkat, moderasi, balas dari admin, anti-spam (honeypot + token waktu + batas kirim), Gravatar |
 | **Pengguna** | Peran Administrator / Editor / Penulis, profil & bio penulis, halaman arsip penulis |
 | **Tampilan** | Tema modern: hero, grid kartu, mode gelap/terang, menu ponsel, pencarian overlay (tekan `/`), progres baca, tombol bagikan, tulisan terkait, populer |
 | **Kustomisasi** | Warna aksen, logo, favicon, menu navigasi (seret untuk mengurutkan), tautan sosial, teks footer, kode `<head>`/footer (Analytics) |
 | **SEO** | Judul & deskripsi meta per tulisan dengan pratinjau Google, Open Graph/Twitter Card, canonical, `sitemap.xml`, `robots.txt`, RSS `/feed`, schema.org |
 | **Pengalihan URL** | Slug tulisan/halaman/kategori/tag yang diubah otomatis dialihkan 301 dari URL lama (tanpa rantai pengalihan, ikut membawa `?query` & nomor halaman). Menu **Pengalihan** untuk pengalihan manual 301/302, misalnya URL lama dari WordPress |
+| **Kecepatan** | **Cache halaman penuh** untuk pengunjung yang tidak login (tanpa query database, header `X-Cache`, `ETag`/304), dibersihkan otomatis saat konten berubah; tanpa cookie sesi untuk pengunjung; `loading="lazy"`, `fetchpriority` untuk gambar sampul; penghitung baca tetap jalan walau halaman dari cache |
 | **Keamanan** | PDO prepared statements, `password_hash`, token CSRF, batas percobaan login (5×/15 menit), sanitasi HTML allowlist, PHP diblokir di `uploads/`, folder internal tertutup, sesi HttpOnly/SameSite |
 | **Dasbor** | Statistik, grafik tulisan 6 bulan, aktivitas, draf cepat, komentar terbaru, info sistem |
 
@@ -39,7 +40,7 @@ Semua ekstensi wajib sudah aktif secara bawaan pada PHP 8.x di aaPanel.
 
 ## 📦 Isi paket
 
-Unduh **`dist/myblog-cms-1.1.0.zip`**. Isinya (diekstrak langsung ke root situs):
+Unduh **`dist/myblog-cms-1.2.0.zip`**. Isinya (diekstrak langsung ke root situs):
 
 ```
 index.php            ← front controller (semua URL publik)
@@ -77,7 +78,7 @@ Di aaPanel buka **App Store** → pasang **Nginx**, **MySQL** (atau MariaDB), da
 ### 3. Unggah & ekstrak paket
 1. **Files** → buka `/www/wwwroot/blog.domainanda.com/`.
 2. Hapus file bawaan `index.html` dan `404.html` (jangan hapus `.user.ini`).
-3. **Upload** → pilih `myblog-cms-1.1.0.zip`.
+3. **Upload** → pilih `myblog-cms-1.2.0.zip`.
 4. Klik kanan file ZIP → **Unzip** → ekstrak ke folder yang sama.
 5. Pastikan `index.php` berada langsung di `/www/wwwroot/blog.domainanda.com/index.php` (bukan di subfolder).
 
@@ -113,11 +114,11 @@ Selesai! 🎉 Panel admin: `https://blog.domainanda.com/admin/`
 Setelah langkah 1–2 (situs & database dibuat di aaPanel):
 
 ```bash
-cd /root && unzip -o myblog-cms-1.1.0.zip -d myblog-pkg
+cd /root && unzip -o myblog-cms-1.2.0.zip -d myblog-pkg
 ```
 
 ```bash
-bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.1.0.zip
+bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.2.0.zip
 ```
 
 Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Nginx, mengatur izin `www:www`, lalu me-reload Nginx. Lanjutkan ke langkah 6.
@@ -132,7 +133,8 @@ Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Ngin
 | **“Folder app/ tidak dapat ditulis”** | Jalankan `chown -R www:www /www/wwwroot/domain` (langkah 5). |
 | **“Gagal terhubung ke database”** | Periksa nama DB, user, password di *Databases* aaPanel. Host gunakan `localhost`. |
 | Unggah gambar gagal / file besar | **App Store → PHP-8.x → Setting → Configuration**: naikkan `upload_max_filesize` & `post_max_size` (mis. 32M). Juga **Pengaturan → Lanjutan → Batas ukuran unggah**. |
-| Thumbnail tidak dibuat | Pasang ekstensi `gd` / pastikan aktif (biasanya bawaan). |
+| Thumbnail / WebP tidak dibuat | Pasang ekstensi `gd` / pastikan aktif (biasanya bawaan). Status WebP terlihat di **Pengaturan → Performa**. |
+| Perubahan tidak langsung terlihat oleh pengunjung | Perubahan dari panel admin membersihkan cache otomatis. Jika mengubah file/database secara manual, klik **Pengaturan → Performa → Bersihkan cache sekarang**. Anda yang sedang login selalu melihat versi terbaru. |
 | Terkunci setelah salah kata sandi | Tunggu 15 menit, atau kosongkan tabel `mb_login_attempts` lewat phpMyAdmin. |
 | Lupa kata sandi admin | phpMyAdmin → tabel `mb_users` → ubah kolom `password` dengan hash dari `php -r "echo password_hash('SandiBaru123', PASSWORD_DEFAULT);"` |
 | Ingin melihat detail error | Ubah `'debug' => true` di `app/config.php` (kembalikan ke `false` setelahnya). Log: `storage/logs/php-error.log`. |
@@ -140,13 +142,19 @@ Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Ngin
 
 ## 🔄 Memperbarui & backup
 - **Backup**: aaPanel → *Cron* → tambahkan *Backup Site* dan *Backup Database* terjadwal. Yang perlu dicadangkan: database + folder `uploads/` + `app/config.php`.
-- **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`. Perubahan database (mis. tabel pengalihan di versi 1.1.0) diterapkan **otomatis** saat situs pertama kali dibuka setelah update.
+- **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`. Perubahan database (mis. tabel pengalihan di 1.1.0, kolom varian gambar di 1.2.0) diterapkan **otomatis** saat situs pertama kali dibuka setelah update.
 
 ## 🔀 Pengalihan URL (sejak 1.1.0)
 - **Otomatis**: ganti slug tulisan, halaman, kategori, atau tag yang sudah terbit, maka URL lama langsung dialihkan 301 ke URL baru. Pengalihan menyimpan *ID konten*, bukan URL, jadi slug yang diubah berkali-kali tetap langsung menuju URL terbaru tanpa rantai.
 - **Manual**: **Admin → Pengalihan** → isi URL lama (boleh URL lengkap, mis. `https://blog-lama.com/2023/05/judul/`) dan tujuan (slug, `category/nama`, `/`, atau URL luar). Cocok saat pindah dari WordPress.
 - Konten yang hidup selalu menang: jika slug lama dipakai lagi oleh tulisan lain, pengalihannya dilepas otomatis.
 - Tujuan yang dihapus/diturunkan ke draf menampilkan 404 biasa, dan ditandai di daftar Pengalihan.
+
+## ⚡ Performa (sejak 1.2.0)
+- **Cache halaman**: aktif secara bawaan (masa simpan 10 menit). Pengunjung yang tidak login menerima HTML dari `storage/cache/pages/` tanpa membuka koneksi database. Periksa header `X-Cache: HIT` / `MISS` di DevTools browser. Pengguna yang login atau baru saja berkomentar selalu melihat halaman langsung.
+- Cache dibersihkan otomatis setiap kali ada yang disimpan di panel admin dan saat komentar baru terbit. Tulisan terjadwal muncul paling lambat setelah masa simpan habis. Atur di **Pengaturan → Performa**.
+- **Gambar**: setiap unggahan dibuatkan ukuran 720px, 1200px, dan asli, masing-masing dengan salinan WebP (jika lebih kecil). Tema memakai `<picture>` + `srcset`, juga untuk gambar di dalam isi tulisan. Gambar yang diunggah sebelum 1.2.0: klik **Pengaturan → Performa → Optimalkan gambar lama**.
+- Penghitung "× dibaca" dicatat ke `storage/cache/views.log` lalu dijumlahkan ke database secara berkala (bot & crawler tidak dihitung).
 
 ## 🧑‍💻 Pengembangan
 
@@ -163,7 +171,8 @@ cms/app/bootstrap.php   inisialisasi (config, sesi, error handler)
 cms/app/functions.php   DB (q(), db_insert()), URL, keamanan, format
 cms/app/auth.php        login, peran, rate limit
 cms/app/content.php     query tulisan/kategori/komentar
-cms/app/media.php       unggah & olah gambar
+cms/app/media.php       unggah & olah gambar (varian responsif/WebP)
+cms/app/page-cache.php  cache halaman penuh & penghitung baca
 cms/app/frontend.php    router publik, komentar, feed, sitemap
 cms/app/redirects.php   pengalihan URL (otomatis & manual)
 cms/app/migrations.php  migrasi skema database otomatis

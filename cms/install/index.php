@@ -139,10 +139,11 @@ if ($step === 'setup' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             foreach (require __DIR__ . '/schema.php' as $sql) {
                 $pdo->exec(str_replace('{p}', $p, $sql));
             }
+            require_once MB_ROOT . '/app/page-cache.php';
             require MB_ROOT . '/app/migrations.php';
             foreach (mb_migrations() as $statements) {
-                foreach ($statements as $sql) {
-                    $pdo->exec(str_replace('{p}', $p, $sql));
+                foreach ($statements as $step) {
+                    mb_run_migration_step($pdo, $p, $step);
                 }
             }
             date_default_timezone_set('Asia/Jakarta');

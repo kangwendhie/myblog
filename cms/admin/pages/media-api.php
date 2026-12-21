@@ -3,6 +3,7 @@
  * JSON API untuk pemilih media & unggah via AJAX.
  *  GET  ?p=media-api&q=&page=     -> daftar media
  *  POST ?p=media-api (file)       -> unggah, balikan item baru
+ *  POST ?p=media-api action=optimize -> buat varian responsif/WebP untuk gambar lama
  */
 declare(strict_types=1);
 
@@ -21,6 +22,18 @@ $toItem = static fn (array $m): array => [
     'size'   => human_size((int) $m['size']),
     'isImage'=> str_starts_with((string) $m['mime'], 'image/'),
 ];
+
+if (is_post() && ($_POST['action'] ?? '') === 'optimize') {
+    if (!user_can('admin', $me)) {
+        json_response(['ok' => false, 'error' => 'Hanya admin.'], 403);
+    }
+    @set_time_limit(120);
+    $r = mb_optimize_pending_images(5);
+    if ($r['done'] > 0) {
+        mb_page_cache_purge();
+    }
+    json_response(['ok' => true] + $r);
+}
 
 if (is_post()) {
     if (empty($_FILES['file'])) {

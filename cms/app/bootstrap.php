@@ -8,7 +8,7 @@ declare(strict_types=1);
 if (!defined('MB_ROOT')) {
     define('MB_ROOT', dirname(__DIR__));
 }
-const MB_VERSION = '1.1.0';
+const MB_VERSION = '1.2.0';
 
 if (PHP_VERSION_ID < 80000) {
     http_response_code(500);
@@ -40,6 +40,7 @@ require MB_ROOT . '/app/content.php';
 require MB_ROOT . '/app/media.php';
 require MB_ROOT . '/app/migrations.php';
 require MB_ROOT . '/app/redirects.php';
+require_once MB_ROOT . '/app/page-cache.php';
 
 set_exception_handler(static function (Throwable $e) use ($mbDebug): void {
     error_log('[MyBlog] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
@@ -69,4 +70,11 @@ mb_maybe_migrate();
 $mbTz = (string) setting('timezone', 'Asia/Jakarta');
 date_default_timezone_set(in_array($mbTz, timezone_identifiers_list(), true) ? $mbTz : 'Asia/Jakarta');
 
-mb_start_session();
+mb_flush_views();
+
+// Sesi hanya untuk panel admin dan pengunjung yang sudah punya sesi
+// (login / pernah berkomentar). Pengunjung lain tidak mendapat cookie
+// sehingga halamannya bisa di-cache.
+if (defined('MB_ADMIN') || isset($_COOKIE['mbsess'])) {
+    mb_start_session();
+}
