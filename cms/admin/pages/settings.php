@@ -3,14 +3,15 @@ declare(strict_types=1);
 
 defined('MB_ADMIN') || exit;
 
-$tab = in_array($_GET['tab'] ?? '', ['general', 'appearance', 'menu', 'reading', 'advanced', 'performance', 'system'], true) ? (string) $_GET['tab'] : 'general';
+$tab = in_array($_GET['tab'] ?? '', ['general', 'appearance', 'menu', 'reading', 'email', 'advanced', 'performance', 'system'], true) ? (string) $_GET['tab'] : 'general';
 
 $fields = [
-    'general'    => ['site_title', 'site_tagline', 'site_description', 'timezone', 'site_language'],
+    'general'    => ['site_title', 'site_tagline', 'site_description', 'site_url', 'timezone', 'site_language'],
     'appearance' => ['accent_color', 'default_theme_mode', 'logo_media_id', 'favicon_media_id', 'footer_text',
         'social_facebook', 'social_instagram', 'social_x', 'social_youtube', 'social_tiktok', 'social_linkedin', 'social_github'],
     'menu'       => ['menu'],
     'reading'    => ['posts_per_page', 'show_hero', 'comments_enabled', 'comments_moderation'],
+    'email'      => ['mail_driver', 'mail_from_email', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_pass'],
     'advanced'   => ['permalink_mode', 'max_upload_mb', 'header_code', 'footer_code'],
 ];
 $checkboxes = ['show_hero', 'comments_enabled', 'comments_moderation'];
@@ -31,6 +32,16 @@ if (is_post() && $tab === 'performance') {
     redirect(admin_url('settings', ['tab' => 'performance']));
 }
 
+if (is_post() && $tab === 'email' && ($_POST['action'] ?? '') === 'test') {
+    $to = trim((string) ($_POST['test_to'] ?? '')) ?: (string) $me['email'];
+    [$ok, $err] = send_mail($to, 'Email uji — ' . setting('site_title', 'MyBlog'),
+        "Halo!\n\nIni email uji dari " . setting('site_title', 'MyBlog') . ". Jika Anda menerimanya, pengaturan email sudah benar.\n",
+        mail_layout('Email uji', '<p>Halo!</p><p>Ini email uji dari <strong>' . e((string) setting('site_title', 'MyBlog'))
+            . '</strong>. Jika Anda menerimanya, pengaturan email sudah benar. 🎉</p>'));
+    flash($ok ? "Email uji terkirim ke $to. Periksa kotak masuk (dan folder Spam)." : 'Gagal mengirim: ' . $err, $ok ? 'success' : 'error');
+    redirect(admin_url('settings', ['tab' => 'email']));
+}
+
 if (is_post() && isset($fields[$tab])) {
     $errors = [];
     foreach ($fields[$tab] as $f) {
@@ -47,6 +58,45 @@ if (is_post() && isset($fields[$tab])) {
             case 'site_description':
             case 'footer_text':
                 $v = mb_substr(strip_tags($v), 0, 500);
+                break;
+            case 'site_url':
+                $v = rtrim($v, '/');
+                if ($v !== '' && !preg_match('#^https?://[A-Za-z0-9.\-:\[\]]+$#', $v)) {
+                    $errors[] = 'Alamat situs harus berupa domain saja, mis. https://blog.domainanda.com (tanpa path; subfolder diatur otomatis).';
+                    continue 2;
+                }
+                break;
+            case 'mail_driver':
+                $v = $v === 'smtp' ? 'smtp' : 'mail';
+                break;
+            case 'mail_from_email':
+                if ($v !== '' && !filter_var($v, FILTER_VALIDATE_EMAIL)) {
+                    $errors[] = 'Email pengirim tidak valid.';
+                    continue 2;
+                }
+                break;
+            case 'mail_from_name':
+            case 'smtp_user':
+                $v = mb_substr(str_replace(["\r", "\n"], '', $v), 0, 190);
+                break;
+            case 'smtp_host':
+                $v = preg_replace('/[^A-Za-z0-9.\-]/', '', $v) ?? '';
+                break;
+            case 'smtp_port':
+                $v = (string) max(1, min(65535, (int) $v ?: 587));
+                break;
+            case 'smtp_secure':
+                $v = in_array($v, ['tls', 'ssl', 'none'], true) ? $v : 'tls';
+                break;
+            case 'smtp_pass':
+                $raw = (string) ($_POST['smtp_pass'] ?? '');
+                if (isset($_POST['smtp_pass_clear'])) {
+                    $v = '';
+                } elseif ($raw === '') {
+                    continue 2; // kosong = tidak diubah
+                } else {
+                    $v = mb_encrypt_secret($raw);
+                }
                 break;
             case 'timezone':
                 $v = in_array($v, timezone_identifiers_list(), true) ? $v : 'Asia/Jakarta';
@@ -109,7 +159,7 @@ $mediaThumb = static function (int $id): ?string {
     $m = $id ? q_one('SELECT * FROM {media} WHERE id = ?', [$id]) : null;
     return $m ? media_url($m, true) : null;
 };
-$tabs = ['general' => 'Umum', 'appearance' => 'Tampilan', 'menu' => 'Menu', 'reading' => 'Membaca & komentar', 'advanced' => 'Lanjutan', 'performance' => 'Performa', 'system' => 'Info sistem'];
+$tabs = ['general' => 'Umum', 'appearance' => 'Tampilan', 'menu' => 'Menu', 'reading' => 'Membaca & komentar', 'email' => 'Email', 'advanced' => 'Lanjutan', 'performance' => 'Performa', 'system' => 'Info sistem'];
 
 admin_header('Pengaturan', 'settings');
 ?>
@@ -212,6 +262,9 @@ admin_header('Pengaturan', 'settings');
       <label class="field"><span>Judul situs</span><input type="text" name="site_title" required value="<?= e($val('site_title')) ?>"></label>
       <label class="field"><span>Slogan</span><input type="text" name="site_tagline" value="<?= e($val('site_tagline')) ?>"></label>
       <label class="field span-2"><span>Deskripsi situs <small class="muted">(untuk SEO & footer)</small></span><textarea name="site_description" rows="3"><?= e($val('site_description')) ?></textarea></label>
+      <label class="field span-2"><span>Alamat situs (URL)</span>
+        <input type="url" name="site_url" value="<?= e($val('site_url')) ?>" placeholder="<?= e(site_origin()) ?>">
+        <small class="muted">Dipakai untuk tautan di email (mis. reset kata sandi). Isi domain saja, contoh: https://blog.domainanda.com</small></label>
       <label class="field"><span>Zona waktu</span>
         <select name="timezone">
           <?php foreach (['Asia/Jakarta' => 'WIB — Asia/Jakarta', 'Asia/Makassar' => 'WITA — Asia/Makassar', 'Asia/Jayapura' => 'WIT — Asia/Jayapura'] as $tz => $tl): ?>
@@ -279,6 +332,40 @@ admin_header('Pengaturan', 'settings');
       <label class="check span-2"><input type="checkbox" name="comments_moderation" value="1" <?= $val('comments_moderation', '1') === '1' ? 'checked' : '' ?>> Komentar harus disetujui dahulu (kecuali dari pengirim yang pernah disetujui)</label>
     </div>
 
+  <?php elseif ($tab === 'email'): ?>
+    <?php $smtp = $val('mail_driver', 'mail') === 'smtp'; [$defFrom] = mail_from(); ?>
+    <p class="muted">Email dipakai untuk tautan reset kata sandi. Banyak VPS tidak dapat mengirim email langsung
+      (port 25 diblokir atau masuk spam), jadi <strong>SMTP</strong> sangat disarankan — misalnya Gmail (dengan <em>App Password</em>),
+      Zoho Mail, Brevo, atau email dari penyedia domain Anda.</p>
+    <div class="form-grid form-grid-top">
+      <label class="field"><span>Metode pengiriman</span>
+        <select name="mail_driver" data-mail-driver>
+          <option value="smtp" <?= $smtp ? 'selected' : '' ?>>SMTP (disarankan)</option>
+          <option value="mail" <?= $smtp ? '' : 'selected' ?>>Fungsi mail() PHP / sendmail server</option>
+        </select></label>
+      <div></div>
+      <label class="field"><span>Email pengirim</span><input type="email" name="mail_from_email" value="<?= e($val('mail_from_email')) ?>" placeholder="<?= e($defFrom) ?>">
+        <small class="muted">Untuk SMTP, biasanya harus sama dengan akun SMTP.</small></label>
+      <label class="field"><span>Nama pengirim</span><input type="text" name="mail_from_name" value="<?= e($val('mail_from_name')) ?>" placeholder="<?= e($val('site_title', 'MyBlog')) ?>"></label>
+      <fieldset class="span-2 form-grid form-grid-top smtp-fields" data-smtp-fields <?= $smtp ? '' : 'hidden' ?>>
+        <label class="field"><span>Host SMTP</span><input type="text" name="smtp_host" value="<?= e($val('smtp_host')) ?>" placeholder="smtp.gmail.com" autocomplete="off"></label>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px">
+          <label class="field"><span>Keamanan</span>
+            <select name="smtp_secure">
+              <?php foreach (['tls' => 'STARTTLS (587)', 'ssl' => 'SSL/TLS (465)', 'none' => 'Tanpa enkripsi'] as $k => $l): ?>
+                <option value="<?= $k ?>" <?= $val('smtp_secure', 'tls') === $k ? 'selected' : '' ?>><?= e($l) ?></option>
+              <?php endforeach; ?>
+            </select></label>
+          <label class="field"><span>Port</span><input type="number" name="smtp_port" min="1" max="65535" value="<?= e($val('smtp_port', '587')) ?>"></label>
+        </div>
+        <label class="field"><span>Nama pengguna SMTP</span><input type="text" name="smtp_user" value="<?= e($val('smtp_user')) ?>" autocomplete="off" placeholder="anda@gmail.com"></label>
+        <div class="field"><label for="smtp_pass">Kata sandi SMTP</label>
+          <input type="password" id="smtp_pass" name="smtp_pass" value="" autocomplete="new-password" placeholder="<?= $val('smtp_pass') !== '' ? '•••••••• (tersimpan — kosongkan jika tidak diubah)' : '' ?>">
+          <?php if ($val('smtp_pass') !== ''): ?><label class="check small"><input type="checkbox" name="smtp_pass_clear" value="1"> Hapus kata sandi tersimpan</label><?php endif; ?>
+          <small class="muted">Disimpan terenkripsi. Untuk Gmail gunakan <em>App Password</em> (Akun Google → Keamanan → Sandi aplikasi).</small></div>
+      </fieldset>
+    </div>
+
   <?php elseif ($tab === 'advanced'): ?>
     <div class="form-grid">
       <label class="field span-2"><span>Struktur permalink</span>
@@ -298,6 +385,17 @@ admin_header('Pengaturan', 'settings');
   <?php endif; ?>
   <div class="form-actions"><button class="btn" type="submit">Simpan pengaturan</button></div>
 </form>
+<?php if ($tab === 'email'): ?>
+  <form method="post" class="panel" style="margin-top:20px">
+    <?= csrf_field() ?><input type="hidden" name="action" value="test">
+    <div class="panel-head"><h3>Kirim email uji</h3></div>
+    <p class="muted small">Simpan pengaturan di atas terlebih dahulu, lalu kirim email uji untuk memastikan email reset kata sandi bisa sampai.</p>
+    <div class="inline-form">
+      <input type="email" name="test_to" value="<?= e((string) $me['email']) ?>" required>
+      <button class="btn btn-ghost" type="submit">Kirim email uji</button>
+    </div>
+  </form>
+<?php endif; ?>
 <?php endif; ?>
 <?= media_modal() ?>
 <?php admin_footer();

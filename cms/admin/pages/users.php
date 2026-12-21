@@ -21,6 +21,16 @@ if (is_post() && ($_POST['action'] ?? '') === 'delete') {
     redirect(admin_url('users'));
 }
 
+if (is_post() && ($_POST['action'] ?? '') === 'send_reset') {
+    $u = q_one('SELECT * FROM {users} WHERE id = ?', [(int) ($_POST['id'] ?? 0)]);
+    if ($u) {
+        $token = create_password_reset($u, client_ip());
+        [$ok, $err] = send_password_reset_email($u, $token);
+        flash($ok ? 'Tautan reset kata sandi dikirim ke ' . $u['email'] . '.' : 'Gagal mengirim email: ' . $err . ' Periksa Pengaturan → Email.', $ok ? 'success' : 'error');
+    }
+    redirect(admin_url('users'));
+}
+
 $users = q_all('SELECT u.*, (SELECT COUNT(*) FROM {posts} p WHERE p.author_id = u.id AND p.type = \'post\' AND p.status <> \'trash\') AS n
     FROM {users} u ORDER BY u.created_at ASC');
 
@@ -42,6 +52,10 @@ admin_header('Pengguna', 'users', '<a class="btn btn-sm" href="' . e(admin_url('
         <td class="col-actions">
           <a class="btn btn-ghost btn-xs" href="<?= e(admin_url('user-edit', ['id' => $u['id']])) ?>">Edit</a>
           <?php if ((int) $u['id'] !== (int) $me['id']): ?>
+          <form method="post" class="inline" data-confirm="Kirim email berisi tautan untuk membuat kata sandi baru ke <?= e($u['email']) ?>?">
+            <?= csrf_field() ?><input type="hidden" name="action" value="send_reset"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
+            <button class="btn btn-ghost btn-xs" type="submit" title="Kirim tautan reset kata sandi lewat email">Reset sandi</button>
+          </form>
           <form method="post" class="inline" data-confirm="Hapus pengguna <?= e($u['username']) ?>? Tulisannya akan dialihkan ke akun Anda.">
             <?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
             <button class="btn btn-ghost btn-xs danger" type="submit">Hapus</button>

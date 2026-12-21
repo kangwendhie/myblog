@@ -176,6 +176,9 @@ if ($step === 'setup' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     ['label' => 'Beranda', 'url' => '/'],
                     ['label' => 'Tentang', 'url' => 'tentang'],
                 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                'site_url'            => ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                    || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https' ? 'https' : 'http')
+                    . '://' . preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost')),
                 'installed_at'        => $now,
                 'db_version'          => (string) MB_DB_VERSION,
             ];

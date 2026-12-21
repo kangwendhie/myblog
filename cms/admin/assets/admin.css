@@ -331,5 +331,16 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px; box-shadow: var(--shadow); display: grid; gap: 16px; }
 .login-card h1 { font-size: 22px; }
 .login-card p { margin: -8px 0 4px; }
+.login-card .alert { margin: 0; }
+.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.label-row a { font-weight: 500; font-size: 13px; }
 .login-foot { text-align: center; margin-top: 18px; font-size: 13.5px; }
 .login-foot a { color: var(--muted); }
+
+/* Pengaturan email */
+.smtp-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.smtp-fields[hidden] { display: none; }
+.inline-form { display: flex; gap: 10px; flex-wrap: wrap; }
+.inline-form input { flex: 1 1 240px; }
+.form-grid-top { align-items: start; }
+.field > label:first-child { font-weight: 600; font-size: 13.5px; }
