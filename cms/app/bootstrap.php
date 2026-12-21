@@ -8,7 +8,7 @@ declare(strict_types=1);
 if (!defined('MB_ROOT')) {
     define('MB_ROOT', dirname(__DIR__));
 }
-const MB_VERSION = '1.0.0';
+const MB_VERSION = '1.1.0';
 
 if (PHP_VERSION_ID < 80000) {
     http_response_code(500);
@@ -38,6 +38,8 @@ require MB_ROOT . '/app/functions.php';
 require MB_ROOT . '/app/auth.php';
 require MB_ROOT . '/app/content.php';
 require MB_ROOT . '/app/media.php';
+require MB_ROOT . '/app/migrations.php';
+require MB_ROOT . '/app/redirects.php';
 
 set_exception_handler(static function (Throwable $e) use ($mbDebug): void {
     error_log('[MyBlog] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
@@ -61,6 +63,8 @@ try {
         . '<h1>Tidak dapat terhubung ke database</h1><p>Periksa pengaturan di <code>app/config.php</code> '
         . 'dan pastikan layanan MySQL/MariaDB berjalan.</p></div>');
 }
+
+mb_maybe_migrate();
 
 $mbTz = (string) setting('timezone', 'Asia/Jakarta');
 date_default_timezone_set(in_array($mbTz, timezone_identifiers_list(), true) ? $mbTz : 'Asia/Jakarta');

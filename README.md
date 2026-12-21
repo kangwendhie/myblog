@@ -19,6 +19,7 @@ CMS blog modern ala WordPress — ringan, cepat, dan aman — untuk **PHP 8** da
 | **Tampilan** | Tema modern: hero, grid kartu, mode gelap/terang, menu ponsel, pencarian overlay (tekan `/`), progres baca, tombol bagikan, tulisan terkait, populer |
 | **Kustomisasi** | Warna aksen, logo, favicon, menu navigasi (seret untuk mengurutkan), tautan sosial, teks footer, kode `<head>`/footer (Analytics) |
 | **SEO** | Judul & deskripsi meta per tulisan dengan pratinjau Google, Open Graph/Twitter Card, canonical, `sitemap.xml`, `robots.txt`, RSS `/feed`, schema.org |
+| **Pengalihan URL** | Slug tulisan/halaman/kategori/tag yang diubah otomatis dialihkan 301 dari URL lama (tanpa rantai pengalihan, ikut membawa `?query` & nomor halaman). Menu **Pengalihan** untuk pengalihan manual 301/302, misalnya URL lama dari WordPress |
 | **Keamanan** | PDO prepared statements, `password_hash`, token CSRF, batas percobaan login (5×/15 menit), sanitasi HTML allowlist, PHP diblokir di `uploads/`, folder internal tertutup, sesi HttpOnly/SameSite |
 | **Dasbor** | Statistik, grafik tulisan 6 bulan, aktivitas, draf cepat, komentar terbaru, info sistem |
 
@@ -38,7 +39,7 @@ Semua ekstensi wajib sudah aktif secara bawaan pada PHP 8.x di aaPanel.
 
 ## 📦 Isi paket
 
-Unduh **`dist/myblog-cms-1.0.0.zip`**. Isinya (diekstrak langsung ke root situs):
+Unduh **`dist/myblog-cms-1.1.0.zip`**. Isinya (diekstrak langsung ke root situs):
 
 ```
 index.php            ← front controller (semua URL publik)
@@ -76,7 +77,7 @@ Di aaPanel buka **App Store** → pasang **Nginx**, **MySQL** (atau MariaDB), da
 ### 3. Unggah & ekstrak paket
 1. **Files** → buka `/www/wwwroot/blog.domainanda.com/`.
 2. Hapus file bawaan `index.html` dan `404.html` (jangan hapus `.user.ini`).
-3. **Upload** → pilih `myblog-cms-1.0.0.zip`.
+3. **Upload** → pilih `myblog-cms-1.1.0.zip`.
 4. Klik kanan file ZIP → **Unzip** → ekstrak ke folder yang sama.
 5. Pastikan `index.php` berada langsung di `/www/wwwroot/blog.domainanda.com/index.php` (bukan di subfolder).
 
@@ -112,11 +113,11 @@ Selesai! 🎉 Panel admin: `https://blog.domainanda.com/admin/`
 Setelah langkah 1–2 (situs & database dibuat di aaPanel):
 
 ```bash
-cd /root && unzip -o myblog-cms-1.0.0.zip -d myblog-pkg
+cd /root && unzip -o myblog-cms-1.1.0.zip -d myblog-pkg
 ```
 
 ```bash
-bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.0.0.zip
+bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.1.0.zip
 ```
 
 Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Nginx, mengatur izin `www:www`, lalu me-reload Nginx. Lanjutkan ke langkah 6.
@@ -139,7 +140,13 @@ Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Ngin
 
 ## 🔄 Memperbarui & backup
 - **Backup**: aaPanel → *Cron* → tambahkan *Backup Site* dan *Backup Database* terjadwal. Yang perlu dicadangkan: database + folder `uploads/` + `app/config.php`.
-- **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`.
+- **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`. Perubahan database (mis. tabel pengalihan di versi 1.1.0) diterapkan **otomatis** saat situs pertama kali dibuka setelah update.
+
+## 🔀 Pengalihan URL (sejak 1.1.0)
+- **Otomatis**: ganti slug tulisan, halaman, kategori, atau tag yang sudah terbit, maka URL lama langsung dialihkan 301 ke URL baru. Pengalihan menyimpan *ID konten*, bukan URL, jadi slug yang diubah berkali-kali tetap langsung menuju URL terbaru tanpa rantai.
+- **Manual**: **Admin → Pengalihan** → isi URL lama (boleh URL lengkap, mis. `https://blog-lama.com/2023/05/judul/`) dan tujuan (slug, `category/nama`, `/`, atau URL luar). Cocok saat pindah dari WordPress.
+- Konten yang hidup selalu menang: jika slug lama dipakai lagi oleh tulisan lain, pengalihannya dilepas otomatis.
+- Tujuan yang dihapus/diturunkan ke draf menampilkan 404 biasa, dan ditandai di daftar Pengalihan.
 
 ## 🧑‍💻 Pengembangan
 
@@ -158,6 +165,8 @@ cms/app/auth.php        login, peran, rate limit
 cms/app/content.php     query tulisan/kategori/komentar
 cms/app/media.php       unggah & olah gambar
 cms/app/frontend.php    router publik, komentar, feed, sitemap
+cms/app/redirects.php   pengalihan URL (otomatis & manual)
+cms/app/migrations.php  migrasi skema database otomatis
 cms/admin/              panel admin (router ?p=halaman)
 cms/themes/default/     templates/, partials/, assets/
 ```

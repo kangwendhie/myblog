@@ -68,13 +68,19 @@ if (is_post()) {
     ];
 
     if (!$errors) {
+        $slugMoved = false;
         if ($post) {
             db_update('posts', $data, (int) $post['id']);
             $pid = (int) $post['id'];
+            // Slug berubah pada konten yang sudah publik -> URL lama dialihkan (301).
+            $slugMoved = $post['slug'] !== $data['slug'] && $post['status'] === 'published'
+                && strtotime((string) $post['published_at']) <= time();
+            record_post_slug_change($post, $data['slug']);
         } else {
             $data['created_at'] = now();
             $pid = db_insert('posts', $data);
         }
+        release_redirect_source($data['slug']);
         if (!$isPage) {
             $catIds = array_map('intval', (array) ($_POST['categories'] ?? []));
             $newCat = trim(strip_tags((string) ($_POST['new_category'] ?? '')));
@@ -96,6 +102,9 @@ if (is_post()) {
             $status === 'published' => $label . ' berhasil diterbitkan.',
             default => 'Draf tersimpan.',
         };
+        if ($slugMoved) {
+            $msg .= ' URL lama (/' . $post['slug'] . ') otomatis dialihkan ke URL baru.';
+        }
         flash($msg);
         redirect(admin_url('post-edit', ['id' => $pid]));
     }

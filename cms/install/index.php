@@ -139,6 +139,12 @@ if ($step === 'setup' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             foreach (require __DIR__ . '/schema.php' as $sql) {
                 $pdo->exec(str_replace('{p}', $p, $sql));
             }
+            require MB_ROOT . '/app/migrations.php';
+            foreach (mb_migrations() as $statements) {
+                foreach ($statements as $sql) {
+                    $pdo->exec(str_replace('{p}', $p, $sql));
+                }
+            }
             date_default_timezone_set('Asia/Jakarta');
             $now = date('Y-m-d H:i:s');
 
@@ -170,7 +176,7 @@ if ($step === 'setup' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     ['label' => 'Tentang', 'url' => 'tentang'],
                 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
                 'installed_at'        => $now,
-                'db_version'          => '1',
+                'db_version'          => (string) MB_DB_VERSION,
             ];
             $st = $pdo->prepare("INSERT INTO `{$p}settings` (name, value) VALUES (?, ?)");
             foreach ($settings as $k => $v) {
