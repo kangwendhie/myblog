@@ -1,7 +1,7 @@
 <?php defined('MB_ROOT') || exit; ?>
 <?php
 /** @var array $post @var array $categories @var array $tags @var array $related @var ?array $prev @var ?array $next */
-$img = post_image($post, 'full');
+$img = post_picture($post, '(max-width: 1040px) 100vw, 1000px', false, ['itemprop' => 'image']);
 $shareUrl = rawurlencode(abs_url(post_url($post)));
 $shareTitle = rawurlencode($post['title']);
 ?>
@@ -30,7 +30,7 @@ $shareTitle = rawurlencode($post['title']);
 
   <?php if ($img): ?>
     <figure class="post-cover container wide">
-      <img src="<?= e($img) ?>" alt="<?= e($post['img_alt'] ?: $post['title']) ?>" itemprop="image">
+      <?= $img ?>
     </figure>
   <?php endif; ?>
 
@@ -47,7 +47,7 @@ $shareTitle = rawurlencode($post['title']);
     </aside>
 
     <div class="prose" itemprop="articleBody">
-      <?= $post['content'] /* sudah disanitasi saat disimpan */ ?>
+      <?= optimize_content_images((string) $post['content'], $img !== null) /* sudah disanitasi saat disimpan */ ?>
     </div>
   </div>
 

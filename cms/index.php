@@ -14,6 +14,10 @@ if (str_ends_with((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH
     exit('MB_REWRITE_OK');
 }
 
+// Cache halaman: pengunjung anonim dilayani dari file HTML tanpa database.
+require MB_ROOT . '/app/page-cache.php';
+mb_page_cache_try_serve();
+
 require MB_ROOT . '/app/bootstrap.php';
 require MB_ROOT . '/app/frontend.php';
 

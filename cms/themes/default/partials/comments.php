@@ -46,7 +46,7 @@ $renderComment = static function (array $c, int $depth) use (&$renderComment, $c
 
   <?php if ($commentsOpen): ?>
     <form class="comment-form" method="post" action="<?= e(post_url($post)) ?>#comments" data-comment-form>
-      <?= csrf_field() ?>
+      <?php if (session_status() === PHP_SESSION_ACTIVE): ?><?= csrf_field() ?><?php endif; ?>
       <input type="hidden" name="action" value="comment">
       <input type="hidden" name="parent_id" value="0" data-parent>
       <input type="hidden" name="ts" value="<?= e($commentTs) ?>">

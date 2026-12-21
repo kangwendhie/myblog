@@ -92,6 +92,12 @@ function handle_upload(array $file, int $userId): array
         }
     }
 
+    $variants = null;
+    if (!$isPdf) {
+        $v = mb_build_variants(['path' => $sub . '/' . $filename, 'thumb' => $thumb]);
+        [$variants, $thumb] = [$v['variants'], $v['thumb']];
+    }
+
     $row = [
         'filename'    => mb_substr((string) ($file['name'] ?? $filename), 0, 190),
         'path'        => $sub . '/' . $filename,
@@ -100,6 +106,7 @@ function handle_upload(array $file, int $userId): array
         'size'        => $size,
         'width'       => $width,
         'height'      => $height,
+        'variants'    => $variants,
         'alt'         => mb_substr(str_replace(['-', '_'], ' ', $original), 0, 190),
         'uploaded_by' => $userId,
         'created_at'  => now(),
@@ -108,7 +115,10 @@ function handle_upload(array $file, int $userId): array
     return $row;
 }
 
-function resize_image(string $src, string $dest, int $maxWidth, string $ext): bool
+const MB_MEDIUM_WIDTH = 1200;
+
+/** Buka gambar dengan GD (dengan rotasi EXIF untuk JPEG). */
+function mb_image_load(string $src, string $ext): GdImage|false
 {
     $create = match ($ext) {
         'jpg'  => 'imagecreatefromjpeg',
@@ -134,15 +144,15 @@ function resize_image(string $src, string $dest, int $maxWidth, string $ext): bo
             }
         }
     }
+    return $img;
+}
+
+/** Simpan salinan gambar dengan lebar maksimal tertentu dalam format $ext. */
+function mb_image_save(GdImage $img, string $dest, int $maxWidth, string $ext): bool
+{
     $w = imagesx($img);
     $h = imagesy($img);
-    if ($w <= $maxWidth) {
-        $nw = $w;
-        $nh = $h;
-    } else {
-        $nw = $maxWidth;
-        $nh = (int) round($h * ($maxWidth / $w));
-    }
+    [$nw, $nh] = $w <= $maxWidth ? [$w, $h] : [$maxWidth, max(1, (int) round($h * ($maxWidth / $w)))];
     $out = imagecreatetruecolor($nw, $nh);
     if ($ext !== 'jpg') {
         imagealphablending($out, false);
@@ -152,12 +162,121 @@ function resize_image(string $src, string $dest, int $maxWidth, string $ext): bo
     $ok = match ($ext) {
         'jpg'  => imagejpeg($out, $dest, 82),
         'png'  => imagepng($out, $dest, 7),
-        'webp' => function_exists('imagewebp') && imagewebp($out, $dest, 82),
+        'webp' => function_exists('imagewebp') && imagewebp($out, $dest, 80),
         default => false,
     };
-    imagedestroy($img);
     imagedestroy($out);
+    if ($ok) {
+        @chmod($dest, 0644);
+    }
     return (bool) $ok;
+}
+
+function resize_image(string $src, string $dest, int $maxWidth, string $ext): bool
+{
+    $img = mb_image_load($src, $ext);
+    if (!$img) {
+        return false;
+    }
+    $ok = mb_image_save($img, $dest, $maxWidth, $ext);
+    imagedestroy($img);
+    return $ok;
+}
+
+function mb_webp_supported(): bool
+{
+    return function_exists('imagewebp') && (imagetypes() & IMG_WEBP);
+}
+
+/**
+ * Buat varian responsif sebuah gambar: ukuran sedang (1200px) dan salinan
+ * WebP untuk setiap ukuran. Mengembalikan data untuk kolom media.variants
+ * (juga memperbarui thumb bila belum ada).
+ *
+ * @return array{variants: string, thumb: ?string}
+ */
+function mb_build_variants(array $m): array
+{
+    $none = ['variants' => '{}', 'thumb' => $m['thumb'] ?? null];
+    $ext = strtolower(pathinfo((string) $m['path'], PATHINFO_EXTENSION));
+    $ext = $ext === 'jpeg' ? 'jpg' : $ext;
+    $src = MB_ROOT . '/uploads/' . $m['path'];
+    if (!in_array($ext, ['jpg', 'png', 'webp'], true) || !extension_loaded('gd') || !is_file($src) || str_contains((string) $m['path'], '..')) {
+        return $none;
+    }
+    $img = mb_image_load($src, $ext);
+    if (!$img) {
+        return $none;
+    }
+    $w = imagesx($img);
+    $h = imagesy($img);
+    $dir = dirname((string) $m['path']);
+    $base = pathinfo((string) $m['path'], PATHINFO_FILENAME);
+    $rel = static fn (string $name): string => ($dir === '.' ? '' : $dir . '/') . $name;
+    $webp = $ext !== 'webp' && mb_webp_supported();
+
+    $thumb = $m['thumb'] ?? null;
+    if (!$thumb && $w > MB_THUMB_WIDTH && mb_image_save($img, MB_ROOT . '/uploads/' . $rel($base . '-thumb.' . $ext), MB_THUMB_WIDTH, $ext)) {
+        $thumb = $rel($base . '-thumb.' . $ext);
+    }
+
+    $sizes = [];
+    $plan = [];
+    if ($thumb) {
+        $plan[] = [MB_THUMB_WIDTH, $thumb, $base . '-thumb'];
+    }
+    if ($w > MB_MEDIUM_WIDTH + 200) {
+        $md = $rel($base . '-md.' . $ext);
+        if (is_file(MB_ROOT . '/uploads/' . $md) || mb_image_save($img, MB_ROOT . '/uploads/' . $md, MB_MEDIUM_WIDTH, $ext)) {
+            $plan[] = [MB_MEDIUM_WIDTH, $md, $base . '-md'];
+        }
+    }
+    $plan[] = [$w, (string) $m['path'], $base];
+
+    foreach ($plan as [$width, $path, $stem]) {
+        $item = ['w' => min($width, $w), 'h' => (int) round($h * (min($width, $w) / max(1, $w))), 'src' => $path];
+        if ($webp) {
+            $wp = $rel($stem . '.webp');
+            if (mb_image_save($img, MB_ROOT . '/uploads/' . $wp, $width, 'webp')) {
+                // Pakai WebP hanya jika memang lebih kecil dari aslinya.
+                clearstatcache();
+                if ((int) @filesize(MB_ROOT . '/uploads/' . $wp) < (int) @filesize(MB_ROOT . '/uploads/' . $path)) {
+                    $item['webp'] = $wp;
+                } else {
+                    @unlink(MB_ROOT . '/uploads/' . $wp);
+                }
+            }
+        }
+        $sizes[] = $item;
+    }
+    imagedestroy($img);
+    return ['variants' => (string) json_encode(['sizes' => $sizes], JSON_UNESCAPED_SLASHES), 'thumb' => $thumb];
+}
+
+/** Proses beberapa gambar lama yang belum memiliki varian. Mengembalikan sisa. */
+function mb_optimize_pending_images(int $limit = 5): array
+{
+    $rows = q_all("SELECT * FROM {media} WHERE variants IS NULL AND mime IN ('image/jpeg','image/png','image/webp') ORDER BY id LIMIT ?", [$limit]);
+    foreach ($rows as $m) {
+        $v = mb_build_variants($m);
+        q('UPDATE {media} SET variants = ?, thumb = ? WHERE id = ?', [$v['variants'], $v['thumb'], (int) $m['id']]);
+    }
+    return ['done' => count($rows), 'remaining' => mb_pending_image_count()];
+}
+
+function mb_pending_image_count(): int
+{
+    return (int) q_val("SELECT COUNT(*) FROM {media} WHERE variants IS NULL AND mime IN ('image/jpeg','image/png','image/webp')");
+}
+
+/** @return array<int, array{w:int,h:int,src:string,webp?:string}> */
+function media_sizes(?string $variants): array
+{
+    if (!$variants) {
+        return [];
+    }
+    $d = json_decode($variants, true);
+    return is_array($d) && isset($d['sizes']) && is_array($d['sizes']) ? $d['sizes'] : [];
 }
 
 function media_url(array $m, bool $thumb = false): string
@@ -171,7 +290,12 @@ function delete_media(int $id): void
     if (!$m) {
         return;
     }
-    foreach ([$m['path'], $m['thumb']] as $p) {
+    $files = [$m['path'], $m['thumb']];
+    foreach (media_sizes($m['variants'] ?? null) as $v) {
+        $files[] = $v['src'] ?? null;
+        $files[] = $v['webp'] ?? null;
+    }
+    foreach (array_unique(array_filter($files)) as $p) {
         if ($p && !str_contains($p, '..')) {
             $f = MB_ROOT . '/uploads/' . $p;
             if (is_file($f)) {

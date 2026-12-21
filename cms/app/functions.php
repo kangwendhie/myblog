@@ -226,8 +226,17 @@ function mb_start_session(): void
     session_start();
 }
 
+/** Pastikan sesi berjalan (mis. sebelum menyimpan pesan flash). */
+function mb_ensure_session(): void
+{
+    if (session_status() !== PHP_SESSION_ACTIVE && !headers_sent()) {
+        mb_start_session();
+    }
+}
+
 function csrf_token(): string
 {
+    mb_ensure_session();
     if (empty($_SESSION['_csrf'])) {
         $_SESSION['_csrf'] = bin2hex(random_bytes(32));
     }
@@ -260,6 +269,7 @@ function client_ip(): string
 
 function flash(string $message, string $type = 'success'): void
 {
+    mb_ensure_session();
     $_SESSION['_flash'][] = ['type' => $type, 'message' => $message];
 }
 

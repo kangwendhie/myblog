@@ -11,7 +11,8 @@ const MB_RESERVED_SLUGS = ['admin', 'install', 'uploads', 'themes', 'app', 'stor
     'author', 'search', 'feed', 'page', 'sitemap-xml', 'robots-txt', 'index-php', 'wp-admin', 'login'];
 
 const MB_POST_SELECT = 'SELECT p.*, u.display_name AS author_name, u.username AS author_username,
-    u.email AS author_email, u.bio AS author_bio, m.path AS img_path, m.thumb AS img_thumb, m.alt AS img_alt
+    u.email AS author_email, u.bio AS author_bio, m.path AS img_path, m.thumb AS img_thumb, m.alt AS img_alt,
+    m.variants AS img_variants, m.width AS img_w, m.height AS img_h
     FROM {posts} p
     LEFT JOIN {users} u ON u.id = p.author_id
     LEFT JOIN {media} m ON m.id = p.featured_media_id';
@@ -249,6 +250,153 @@ function post_image(array $post, string $size = 'thumb'): ?string
     $full = $post['img_path'] ?? null;
     $path = $size === 'thumb' ? (($post['img_thumb'] ?? '') ?: $full) : $full;
     return $path ? url('uploads/' . $path) : null;
+}
+
+/**
+ * Markup <picture> responsif (srcset + WebP) untuk satu gambar media.
+ * $m: path, thumb, variants, width, height. $sizes: atribut sizes.
+ * $attrs: atribut tambahan untuk <img> (alt, class, loading, fetchpriority...).
+ */
+function picture_html(array $m, string $sizes, array $attrs = []): string
+{
+    $list = media_sizes($m['variants'] ?? null);
+    $w = (int) ($m['width'] ?? 0);
+    $h = (int) ($m['height'] ?? 0);
+    if (!$list) {
+        $list = [['w' => $w, 'h' => $h, 'src' => (string) $m['path']]];
+        if (!empty($m['thumb']) && $w > MB_THUMB_WIDTH) {
+            array_unshift($list, ['w' => MB_THUMB_WIDTH, 'h' => (int) round($h * MB_THUMB_WIDTH / max(1, $w)), 'src' => (string) $m['thumb']]);
+        }
+    }
+    $srcset = $webp = [];
+    foreach ($list as $v) {
+        if (!empty($v['w'])) {
+            $srcset[] = url('uploads/' . $v['src']) . ' ' . (int) $v['w'] . 'w';
+            if (!empty($v['webp'])) {
+                $webp[] = url('uploads/' . $v['webp']) . ' ' . (int) $v['w'] . 'w';
+            }
+        }
+    }
+    // src cadangan: ukuran terdekat di atas ~1200px (atau terbesar).
+    $fallback = end($list);
+    foreach ($list as $v) {
+        if ((int) $v['w'] >= MB_MEDIUM_WIDTH) {
+            $fallback = $v;
+            break;
+        }
+    }
+    $attrs += ['alt' => '', 'decoding' => 'async'];
+    $img = ['src' => url('uploads/' . $fallback['src'])];
+    if (count($srcset) > 1) {
+        $img['srcset'] = implode(', ', $srcset);
+        $img['sizes'] = $sizes;
+    }
+    if ($w > 0 && $h > 0) {
+        $img['width'] = (string) $w;
+        $img['height'] = (string) $h;
+    }
+    $html = '<img';
+    foreach ($img + $attrs as $k => $v) {
+        if ($v !== null && $v !== false) {
+            $html .= ' ' . $k . '="' . e($v) . '"';
+        }
+    }
+    $html .= '>';
+    if (!$webp || count($webp) !== count($srcset)) {
+        return $html;
+    }
+    return '<picture><source type="image/webp" srcset="' . e(implode(', ', $webp)) . '"'
+        . (count($webp) > 1 ? ' sizes="' . e($sizes) . '"' : '') . '>' . $html . '</picture>';
+}
+
+/** Gambar unggulan tulisan sebagai <picture> responsif, atau null. */
+function post_picture(array $post, string $sizes, bool $lazy = true, array $attrs = []): ?string
+{
+    if (empty($post['img_path'])) {
+        return null;
+    }
+    $attrs += ['alt' => ($post['img_alt'] ?? '') ?: (string) $post['title']];
+    if ($lazy) {
+        $attrs += ['loading' => 'lazy'];
+    } else {
+        $attrs += ['fetchpriority' => 'high'];
+    }
+    return picture_html([
+        'path'     => $post['img_path'],
+        'thumb'    => $post['img_thumb'] ?? null,
+        'variants' => $post['img_variants'] ?? null,
+        'width'    => $post['img_w'] ?? 0,
+        'height'   => $post['img_h'] ?? 0,
+    ], $sizes, $attrs);
+}
+
+/**
+ * Ganti <img> berkas unggahan di isi tulisan dengan versi responsif
+ * (srcset + WebP) dan tambahkan loading="lazy" (kecuali gambar pertama
+ * bila $lazyAll false, agar gambar utama tidak tertunda).
+ */
+function optimize_content_images(string $html, bool $lazyAll = false): string
+{
+    if (stripos($html, '<img') === false) {
+        return $html;
+    }
+    $prefix = url('uploads/');
+    $abs = abs_url($prefix);
+    $paths = [];
+    preg_match_all('/<img\b[^>]*>/i', $html, $tags);
+    foreach ($tags[0] as $tag) {
+        if (preg_match('/\ssrc="([^"]+)"/i', $tag, $m)) {
+            $src = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
+            foreach ([$prefix, $abs] as $pre) {
+                if (str_starts_with($src, $pre)) {
+                    $paths[] = substr($src, strlen($pre));
+                }
+            }
+        }
+    }
+    $media = [];
+    if ($paths) {
+        $paths = array_values(array_unique($paths));
+        $in = implode(',', array_fill(0, count($paths), '?'));
+        foreach (q_all("SELECT path, thumb, variants, width, height FROM {media} WHERE path IN ($in) OR thumb IN ($in)", array_merge($paths, $paths)) as $row) {
+            $media[$row['path']] = $row;
+            if ($row['thumb']) {
+                $media[$row['thumb']] = $row;
+            }
+        }
+    }
+    $first = !$lazyAll; // gambar pertama tanpa lazy bila tidak ada sampul
+    $out = preg_replace_callback('/(<picture\b.*?<\/picture>)|<img\b[^>]*>/is', static function (array $mt) use ($prefix, $abs, $media, &$first): string {
+        if (!empty($mt[1])) {
+            return $mt[0];
+        }
+        $tag = $mt[0];
+        $lazy = $first ? '' : ' loading="lazy"';
+        $first = false;
+        if (preg_match('/\ssrc="([^"]+)"/i', $tag, $m)) {
+            $src = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
+            foreach ([$prefix, $abs] as $pre) {
+                $path = str_starts_with($src, $pre) ? substr($src, strlen($pre)) : null;
+                if ($path !== null && isset($media[$path])) {
+                    $attrs = [];
+                    foreach (['alt', 'class', 'title'] as $a) {
+                        if (preg_match('/\s' . $a . '="([^"]*)"/i', $tag, $am)) {
+                            $attrs[$a] = html_entity_decode($am[1], ENT_QUOTES, 'UTF-8');
+                        }
+                    }
+                    if ($lazy !== '') {
+                        $attrs['loading'] = 'lazy';
+                    }
+                    return picture_html($media[$path], '(max-width: 780px) 100vw, 740px', $attrs);
+                }
+            }
+        }
+        if ($lazy !== '' && stripos($tag, 'loading=') === false) {
+            $tag = preg_replace('/^<img\b/i', '<img' . $lazy, $tag) ?? $tag;
+        }
+        return $tag;
+    }, $html);
+    return $out ?? $html;
 }
 
 function post_excerpt(array $post, int $chars = 160): string

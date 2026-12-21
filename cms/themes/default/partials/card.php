@@ -1,13 +1,13 @@
 <?php defined('MB_ROOT') || exit; ?>
 <?php
 /** @var array $p  tulisan */
-$img = post_image($p, 'thumb');
+$img = post_picture($p, '(max-width: 620px) 100vw, (max-width: 980px) 50vw, 380px');
 $cat = $p['categories'][0] ?? null;
 ?>
 <article class="card">
   <a class="card-media" href="<?= e(post_url($p)) ?>" tabindex="-1" aria-hidden="true">
     <?php if ($img): ?>
-      <img src="<?= e($img) ?>" alt="<?= e($p['img_alt'] ?: $p['title']) ?>" loading="lazy">
+      <?= $img ?>
     <?php else: ?>
       <span class="ph" style="<?= e(placeholder_style($p)) ?>"><?= e(initials($p['title'])) ?></span>
     <?php endif; ?>

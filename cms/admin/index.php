@@ -53,5 +53,10 @@ if (!isset($routes[$page])) {
 $me = require_login($role);
 if (is_post()) {
     verify_csrf();
+    // Setiap perubahan dari panel admin dapat memengaruhi halaman publik:
+    // kosongkan cache halaman setelah permintaan selesai.
+    if ($page !== 'media-api') {
+        register_shutdown_function('mb_page_cache_purge');
+    }
 }
 require __DIR__ . '/pages/' . $file;
