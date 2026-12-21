@@ -439,6 +439,7 @@ function page_robots(): void
 
 function page_404(): void
 {
+    try_redirect(request_route());
     render('404', [
         'meta'   => ['title' => 'Halaman tidak ditemukan', 'noindex' => true],
         'latest' => get_posts(['limit' => 3])['items'],

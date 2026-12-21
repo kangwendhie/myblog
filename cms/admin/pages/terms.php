@@ -17,11 +17,20 @@ if (is_post()) {
             flash('Nama wajib diisi.', 'error');
         } else {
             $slug = unique_term_slug(trim((string) ($_POST['slug'] ?? '')) ?: $name, $tax, $tid);
+            $prefix = $tax === 'category' ? 'category/' : 'tag/';
             if ($tid) {
+                $oldTerm = q_one('SELECT * FROM {terms} WHERE id = ? AND type = ?', [$tid, $tax]);
                 q('UPDATE {terms} SET name = ?, slug = ?, description = ? WHERE id = ? AND type = ?', [$name, $slug, $desc, $tid, $tax]);
-                flash($label . ' diperbarui.');
+                if ($oldTerm && $oldTerm['slug'] !== $slug) {
+                    record_term_slug_change($oldTerm, $slug);
+                    flash($label . ' diperbarui. URL lama (/' . $prefix . $oldTerm['slug'] . ') otomatis dialihkan.');
+                } else {
+                    flash($label . ' diperbarui.');
+                }
+                release_redirect_source($prefix . $slug);
             } else {
                 db_insert('terms', ['type' => $tax, 'name' => $name, 'slug' => $slug, 'description' => $desc]);
+                release_redirect_source($prefix . $slug);
                 flash($label . ' ditambahkan.');
             }
         }
@@ -32,6 +41,7 @@ if (is_post()) {
             flash('Minimal harus ada satu kategori.', 'error');
         } else {
             q('DELETE FROM {post_terms} WHERE term_id = ?', [$tid]);
+            q('DELETE FROM {redirects} WHERE term_id = ?', [$tid]);
             q('DELETE FROM {terms} WHERE id = ? AND type = ?', [$tid, $tax]);
             flash($label . ' dihapus.');
         }

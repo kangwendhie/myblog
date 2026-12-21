@@ -42,6 +42,7 @@ $routes = [
     'user-edit'  => ['user-edit.php', 'admin'],
     'profile'    => ['profile.php', 'author'],
     'settings'   => ['settings.php', 'admin'],
+    'redirects'  => ['redirects.php', 'editor'],
 ];
 
 if (!isset($routes[$page])) {
