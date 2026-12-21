@@ -15,12 +15,13 @@ CMS blog modern ala WordPress — ringan, cepat, dan aman — untuk **PHP 8** da
 | **Taksonomi** | Kategori & tag (dengan halaman arsip masing-masing) |
 | **Media** | Pustaka media, unggah seret-&-lepas, thumbnail otomatis (GD), gambar responsif (`srcset` 720/1200/asli) + salinan **WebP**, perkecil gambar besar, rotasi foto ponsel (EXIF), teks alt, PDF |
 | **Komentar** | Komentar bertingkat, moderasi, balas dari admin, anti-spam (honeypot + token waktu + batas kirim), Gravatar |
-| **Pengguna** | Peran Administrator / Editor / Penulis, profil & bio penulis, halaman arsip penulis |
+| **Pengguna** | Peran Administrator / Editor / Penulis, **lupa kata sandi lewat email** (tautan sekali pakai 60 menit), admin bisa mengirim tautan reset ke pengguna, profil & bio penulis, halaman arsip penulis |
 | **Tampilan** | Tema modern: hero, grid kartu, mode gelap/terang, menu ponsel, pencarian overlay (tekan `/`), progres baca, tombol bagikan, tulisan terkait, populer |
 | **Kustomisasi** | Warna aksen, logo, favicon, menu navigasi (seret untuk mengurutkan), tautan sosial, teks footer, kode `<head>`/footer (Analytics) |
 | **SEO** | Judul & deskripsi meta per tulisan dengan pratinjau Google, Open Graph/Twitter Card, canonical, `sitemap.xml`, `robots.txt`, RSS `/feed`, schema.org |
 | **Pengalihan URL** | Slug tulisan/halaman/kategori/tag yang diubah otomatis dialihkan 301 dari URL lama (tanpa rantai pengalihan, ikut membawa `?query` & nomor halaman). Menu **Pengalihan** untuk pengalihan manual 301/302, misalnya URL lama dari WordPress |
 | **Kecepatan** | **Cache halaman penuh** untuk pengunjung yang tidak login (tanpa query database, header `X-Cache`, `ETag`/304), dibersihkan otomatis saat konten berubah; tanpa cookie sesi untuk pengunjung; `loading="lazy"`, `fetchpriority` untuk gambar sampul; penghitung baca tetap jalan walau halaman dari cache |
+| **Email** | Kirim lewat SMTP (SSL/STARTTLS, kata sandi tersimpan terenkripsi) atau `mail()` PHP, tombol kirim email uji |
 | **Keamanan** | PDO prepared statements, `password_hash`, token CSRF, batas percobaan login (5×/15 menit), sanitasi HTML allowlist, PHP diblokir di `uploads/`, folder internal tertutup, sesi HttpOnly/SameSite |
 | **Dasbor** | Statistik, grafik tulisan 6 bulan, aktivitas, draf cepat, komentar terbaru, info sistem |
 
@@ -40,7 +41,7 @@ Semua ekstensi wajib sudah aktif secara bawaan pada PHP 8.x di aaPanel.
 
 ## 📦 Isi paket
 
-Unduh **`dist/myblog-cms-1.2.0.zip`**. Isinya (diekstrak langsung ke root situs):
+Unduh **`dist/myblog-cms-1.3.0.zip`**. Isinya (diekstrak langsung ke root situs):
 
 ```
 index.php            ← front controller (semua URL publik)
@@ -78,7 +79,7 @@ Di aaPanel buka **App Store** → pasang **Nginx**, **MySQL** (atau MariaDB), da
 ### 3. Unggah & ekstrak paket
 1. **Files** → buka `/www/wwwroot/blog.domainanda.com/`.
 2. Hapus file bawaan `index.html` dan `404.html` (jangan hapus `.user.ini`).
-3. **Upload** → pilih `myblog-cms-1.2.0.zip`.
+3. **Upload** → pilih `myblog-cms-1.3.0.zip`.
 4. Klik kanan file ZIP → **Unzip** → ekstrak ke folder yang sama.
 5. Pastikan `index.php` berada langsung di `/www/wwwroot/blog.domainanda.com/index.php` (bukan di subfolder).
 
@@ -114,11 +115,11 @@ Selesai! 🎉 Panel admin: `https://blog.domainanda.com/admin/`
 Setelah langkah 1–2 (situs & database dibuat di aaPanel):
 
 ```bash
-cd /root && unzip -o myblog-cms-1.2.0.zip -d myblog-pkg
+cd /root && unzip -o myblog-cms-1.3.0.zip -d myblog-pkg
 ```
 
 ```bash
-bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.2.0.zip
+bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.3.0.zip
 ```
 
 Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Nginx, mengatur izin `www:www`, lalu me-reload Nginx. Lanjutkan ke langkah 6.
@@ -136,19 +137,34 @@ Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Ngin
 | Thumbnail / WebP tidak dibuat | Pasang ekstensi `gd` / pastikan aktif (biasanya bawaan). Status WebP terlihat di **Pengaturan → Performa**. |
 | Perubahan tidak langsung terlihat oleh pengunjung | Perubahan dari panel admin membersihkan cache otomatis. Jika mengubah file/database secara manual, klik **Pengaturan → Performa → Bersihkan cache sekarang**. Anda yang sedang login selalu melihat versi terbaru. |
 | Terkunci setelah salah kata sandi | Tunggu 15 menit, atau kosongkan tabel `mb_login_attempts` lewat phpMyAdmin. |
-| Lupa kata sandi admin | phpMyAdmin → tabel `mb_users` → ubah kolom `password` dengan hash dari `php -r "echo password_hash('SandiBaru123', PASSWORD_DEFAULT);"` |
+| Lupa kata sandi admin | Klik **Lupa kata sandi?** di halaman masuk (email harus sudah diatur di **Pengaturan → Email**). Jika email belum bisa terkirim: phpMyAdmin → tabel `mb_users` → ubah kolom `password` dengan hash dari `php -r "echo password_hash('SandiBaru123', PASSWORD_DEFAULT);"` |
+| Email reset / email uji tidak sampai | Gunakan SMTP di **Pengaturan → Email** (banyak VPS memblokir port 25). Gmail: aktifkan verifikasi 2 langkah lalu buat *App Password*, host `smtp.gmail.com`, STARTTLS 587. Periksa folder Spam. Pesan galat tercatat di `storage/logs/php-error.log`. |
 | Ingin melihat detail error | Ubah `'debug' => true` di `app/config.php` (kembalikan ke `false` setelahnya). Log: `storage/logs/php-error.log`. |
 | Dipasang di subfolder (mis. `/blog`) | Didukung. Di aturan rewrite ganti `location /` menjadi `location /blog/ { try_files $uri $uri/ /blog/index.php?$query_string; }` dan sesuaikan prefix `location ^~ /blog/app/` dst. |
 
 ## 🔄 Memperbarui & backup
 - **Backup**: aaPanel → *Cron* → tambahkan *Backup Site* dan *Backup Database* terjadwal. Yang perlu dicadangkan: database + folder `uploads/` + `app/config.php`.
-- **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`. Perubahan database (mis. tabel pengalihan di 1.1.0, kolom varian gambar di 1.2.0) diterapkan **otomatis** saat situs pertama kali dibuka setelah update.
+- **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`. Perubahan database (mis. tabel pengalihan di 1.1.0, kolom varian gambar di 1.2.0, tabel reset kata sandi di 1.3.0) diterapkan **otomatis** saat situs pertama kali dibuka setelah update.
 
 ## 🔀 Pengalihan URL (sejak 1.1.0)
 - **Otomatis**: ganti slug tulisan, halaman, kategori, atau tag yang sudah terbit, maka URL lama langsung dialihkan 301 ke URL baru. Pengalihan menyimpan *ID konten*, bukan URL, jadi slug yang diubah berkali-kali tetap langsung menuju URL terbaru tanpa rantai.
 - **Manual**: **Admin → Pengalihan** → isi URL lama (boleh URL lengkap, mis. `https://blog-lama.com/2023/05/judul/`) dan tujuan (slug, `category/nama`, `/`, atau URL luar). Cocok saat pindah dari WordPress.
 - Konten yang hidup selalu menang: jika slug lama dipakai lagi oleh tulisan lain, pengalihannya dilepas otomatis.
 - Tujuan yang dihapus/diturunkan ke draf menampilkan 404 biasa, dan ditandai di daftar Pengalihan.
+
+## 🔑 Lupa kata sandi & email (sejak 1.3.0)
+1. **Pengaturan → Email** → pilih **SMTP**, isi host, port, keamanan, nama pengguna, dan kata sandi akun email Anda. Simpan, lalu klik **Kirim email uji**.
+2. Di halaman masuk, klik **Lupa kata sandi?** → isi nama pengguna atau email → buka tautan di email → buat kata sandi baru.
+3. Administrator juga bisa mengirim tautan reset ke pengguna lain dari menu **Pengguna → Reset sandi**.
+
+Catatan keamanan: tautan berlaku 60 menit dan hanya sekali pakai; yang tersimpan di database hanya hash token. Halaman tidak memberi tahu apakah sebuah akun terdaftar, permintaan dibatasi 5 kali per jam per IP, dan setelah kata sandi diganti semua sesi lama akun itu otomatis keluar. Tautan di email selalu memakai **Alamat situs (URL)** di **Pengaturan → Umum** (terisi otomatis), bukan header permintaan, sehingga tidak bisa dipalsukan.
+
+| Penyedia | Host | Keamanan / port |
+|---|---|---|
+| Gmail / Google Workspace | `smtp.gmail.com` | STARTTLS 587 (pakai *App Password*) |
+| Zoho Mail | `smtp.zoho.com` | SSL 465 |
+| Brevo (Sendinblue) | `smtp-relay.brevo.com` | STARTTLS 587 |
+| Email hosting / cPanel | `mail.domainanda.com` | SSL 465 |
 
 ## ⚡ Performa (sejak 1.2.0)
 - **Cache halaman**: aktif secara bawaan (masa simpan 10 menit). Pengunjung yang tidak login menerima HTML dari `storage/cache/pages/` tanpa membuka koneksi database. Periksa header `X-Cache: HIT` / `MISS` di DevTools browser. Pengguna yang login atau baru saja berkomentar selalu melihat halaman langsung.
@@ -175,6 +191,8 @@ cms/app/media.php       unggah & olah gambar (varian responsif/WebP)
 cms/app/page-cache.php  cache halaman penuh & penghitung baca
 cms/app/frontend.php    router publik, komentar, feed, sitemap
 cms/app/redirects.php   pengalihan URL (otomatis & manual)
+cms/app/mail.php        kirim email (SMTP / mail())
+cms/app/password-reset.php  lupa kata sandi lewat email
 cms/app/migrations.php  migrasi skema database otomatis
 cms/admin/              panel admin (router ?p=halaman)
 cms/themes/default/     templates/, partials/, assets/

@@ -17,8 +17,9 @@ header('Cache-Control: no-store');
 
 $page = preg_replace('/[^a-z\-]/', '', (string) ($_GET['p'] ?? 'dashboard')) ?: 'dashboard';
 
-if ($page === 'login') {
-    require __DIR__ . '/pages/login.php';
+// Halaman tanpa login.
+if (in_array($page, ['login', 'forgot', 'reset'], true)) {
+    require __DIR__ . '/pages/' . $page . '.php';
     exit;
 }
 if ($page === 'logout') {

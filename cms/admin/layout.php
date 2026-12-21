@@ -49,6 +49,11 @@ function badge(string $text, string $type = 'muted'): string
 function admin_header(string $title, string $active = '', string $actions = ''): void
 {
     $me = current_user();
+    // Situs lama (sebelum 1.3.0) belum punya alamat situs tersimpan: ambil
+    // dari permintaan administrator yang sedang login.
+    if (user_can('admin') && (string) setting('site_url', '') === '') {
+        update_setting('site_url', site_origin());
+    }
     $pending = user_can('editor') ? (int) q_val("SELECT COUNT(*) FROM {comments} WHERE status = 'pending'") : 0;
     $nav = [
         ['dashboard', 'Dasbor', 'dashboard', admin_url(), 'author'],
@@ -129,6 +134,49 @@ function admin_header(string $title, string $active = '', string $actions = ''):
         <div class="alert alert-<?= e($f['type']) ?>" data-autohide><?= e($f['message']) ?></div>
       <?php endforeach; ?>
     <?php
+}
+
+/** Kerangka halaman login / lupa / reset kata sandi (tanpa sidebar). */
+function auth_header(string $title): void
+{
+    $siteTitle = (string) setting('site_title', 'MyBlog');
+    $accent = (string) setting('accent_color', '#4f46e5');
+    if (!preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) {
+        $accent = '#4f46e5';
+    }
+    header('Referrer-Policy: no-referrer'); // token reset tidak bocor lewat Referer
+    ?>
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title><?= e($title) ?> ‹ <?= e($siteTitle) ?></title>
+<script>try{var t=localStorage.getItem('mb-admin-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="<?= e(asset('admin/assets/admin.css')) ?>">
+<style>:root{--accent:<?= e($accent) ?>}</style>
+</head>
+<body class="login-page">
+  <div class="login-wrap">
+    <a class="login-brand" href="<?= e(route_url('')) ?>">
+      <span class="sb-mark"><?= e(mb_strtoupper(mb_substr($siteTitle, 0, 1))) ?></span>
+      <strong><?= e($siteTitle) ?></strong>
+    </a>
+<?php
+}
+
+function auth_footer(string $backHref = '', string $backLabel = ''): void
+{
+    $siteTitle = (string) setting('site_title', 'MyBlog');
+    $backHref = $backHref ?: route_url('');
+    $backLabel = $backLabel ?: '← Kembali ke ' . $siteTitle;
+    ?>
+    <p class="login-foot"><a href="<?= e($backHref) ?>"><?= e($backLabel) ?></a></p>
+  </div>
+</body>
+</html>
+<?php
 }
 
 function admin_footer(): void

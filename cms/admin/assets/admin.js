@@ -405,3 +405,18 @@
   }
   btn.addEventListener('click', function () { btn.disabled = true; status.textContent = 'Memproses…'; step(); });
 })();
+
+/* ---------- Pengaturan email: tampilkan kolom SMTP ---------- */
+(function () {
+  var sel = document.querySelector('[data-mail-driver]');
+  var box = document.querySelector('[data-smtp-fields]');
+  if (!sel || !box) return;
+  var sync = function () { box.hidden = sel.value !== 'smtp'; };
+  sel.addEventListener('change', sync);
+  var secure = box.querySelector('select[name="smtp_secure"]'), port = box.querySelector('input[name="smtp_port"]');
+  if (secure && port) secure.addEventListener('change', function () {
+    if (secure.value === 'ssl' && (port.value === '587' || port.value === '25')) port.value = '465';
+    if (secure.value === 'tls' && port.value === '465') port.value = '587';
+  });
+  sync();
+})();

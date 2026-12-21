@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 defined('MB_ROOT') || exit;
 
-const MB_DB_VERSION = 3;
+const MB_DB_VERSION = 4;
 
 /** @return array<int, array<int, string|callable>>  versi => daftar langkah */
 function mb_migrations(): array
@@ -49,6 +49,22 @@ function mb_migrations(): array
                     mb_pc_config_write(true, 600);
                 }
             },
+        ],
+        // 1.3.0 — reset kata sandi lewat email
+        4 => [
+            "CREATE TABLE IF NOT EXISTS `{p}password_resets` (
+                `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `user_id` INT UNSIGNED NULL,
+                `token_hash` CHAR(64) NULL,
+                `ip` VARCHAR(45) NOT NULL,
+                `created_at` DATETIME NOT NULL,
+                `expires_at` DATETIME NOT NULL,
+                `used_at` DATETIME NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uniq_token` (`token_hash`),
+                KEY `idx_user` (`user_id`),
+                KEY `idx_ip_time` (`ip`, `created_at`)
+            ) $engine",
         ],
     ];
 }
