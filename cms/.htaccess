@@ -1,0 +1,42 @@
+# MyBlog CMS — aturan Apache (aaPanel dengan Apache / OpenLiteSpeed)
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # RewriteBase /            # aktifkan & sesuaikan jika dipasang di subfolder
+
+    # Blokir folder internal
+    RewriteRule ^(app|storage|aapanel)(/|$) - [F,L]
+    RewriteRule ^admin/(pages|layout\.php) - [F,L]
+    RewriteRule ^themes/.+\.php$ - [F,L]
+    RewriteRule ^install/schema\.php$ - [F,L]
+
+    # File / folder yang ada dilayani langsung
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Semua yang lain ke front controller
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+<FilesMatch "^\.|\.(sql|log|lock|md|sh|bak|ini)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/gif "access plus 1 year"
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+</IfModule>
