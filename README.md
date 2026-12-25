@@ -11,7 +11,7 @@ CMS blog modern ala WordPress — ringan, cepat, dan aman — untuk **PHP 8** da
 
 | Area | Fitur |
 |---|---|
-| **Konten** | Tulisan & halaman, editor visual (WYSIWYG) + mode HTML, draf, jadwal terbit, tulisan unggulan, ringkasan, slug/permalink otomatis, pratinjau draf |
+| **Konten** | Tulisan & halaman, editor visual (WYSIWYG) + mode HTML, draf, jadwal terbit, tulisan unggulan, ringkasan, slug/permalink otomatis, pratinjau draf, **simpan otomatis** & **riwayat revisi** dengan perbandingan perubahan |
 | **Taksonomi** | Kategori & tag (dengan halaman arsip masing-masing) |
 | **Media** | Pustaka media, unggah seret-&-lepas, thumbnail otomatis (GD), gambar responsif (`srcset` 720/1200/asli) + salinan **WebP**, perkecil gambar besar, rotasi foto ponsel (EXIF), teks alt, PDF |
 | **Komentar** | Komentar bertingkat, moderasi, balas dari admin, anti-spam (honeypot + token waktu + batas kirim), Gravatar |
@@ -41,7 +41,7 @@ Semua ekstensi wajib sudah aktif secara bawaan pada PHP 8.x di aaPanel.
 
 ## 📦 Isi paket
 
-Unduh **`dist/myblog-cms-1.3.0.zip`**. Isinya (diekstrak langsung ke root situs):
+Unduh **`dist/myblog-cms-1.4.0.zip`**. Isinya (diekstrak langsung ke root situs):
 
 ```
 index.php            ← front controller (semua URL publik)
@@ -79,7 +79,7 @@ Di aaPanel buka **App Store** → pasang **Nginx**, **MySQL** (atau MariaDB), da
 ### 3. Unggah & ekstrak paket
 1. **Files** → buka `/www/wwwroot/blog.domainanda.com/`.
 2. Hapus file bawaan `index.html` dan `404.html` (jangan hapus `.user.ini`).
-3. **Upload** → pilih `myblog-cms-1.3.0.zip`.
+3. **Upload** → pilih `myblog-cms-1.4.0.zip`.
 4. Klik kanan file ZIP → **Unzip** → ekstrak ke folder yang sama.
 5. Pastikan `index.php` berada langsung di `/www/wwwroot/blog.domainanda.com/index.php` (bukan di subfolder).
 
@@ -115,11 +115,11 @@ Selesai! 🎉 Panel admin: `https://blog.domainanda.com/admin/`
 Setelah langkah 1–2 (situs & database dibuat di aaPanel):
 
 ```bash
-cd /root && unzip -o myblog-cms-1.3.0.zip -d myblog-pkg
+cd /root && unzip -o myblog-cms-1.4.0.zip -d myblog-pkg
 ```
 
 ```bash
-bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.3.0.zip
+bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.4.0.zip
 ```
 
 Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Nginx, mengatur izin `www:www`, lalu me-reload Nginx. Lanjutkan ke langkah 6.
@@ -144,13 +144,19 @@ Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Ngin
 
 ## 🔄 Memperbarui & backup
 - **Backup**: aaPanel → *Cron* → tambahkan *Backup Site* dan *Backup Database* terjadwal. Yang perlu dicadangkan: database + folder `uploads/` + `app/config.php`.
-- **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`. Perubahan database (mis. tabel pengalihan di 1.1.0, kolom varian gambar di 1.2.0, tabel reset kata sandi di 1.3.0) diterapkan **otomatis** saat situs pertama kali dibuka setelah update.
+- **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`. Perubahan database (mis. tabel pengalihan di 1.1.0, kolom varian gambar di 1.2.0, tabel reset kata sandi di 1.3.0, tabel revisi di 1.4.0) diterapkan **otomatis** saat situs pertama kali dibuka setelah update.
 
 ## 🔀 Pengalihan URL (sejak 1.1.0)
 - **Otomatis**: ganti slug tulisan, halaman, kategori, atau tag yang sudah terbit, maka URL lama langsung dialihkan 301 ke URL baru. Pengalihan menyimpan *ID konten*, bukan URL, jadi slug yang diubah berkali-kali tetap langsung menuju URL terbaru tanpa rantai.
 - **Manual**: **Admin → Pengalihan** → isi URL lama (boleh URL lengkap, mis. `https://blog-lama.com/2023/05/judul/`) dan tujuan (slug, `category/nama`, `/`, atau URL luar). Cocok saat pindah dari WordPress.
 - Konten yang hidup selalu menang: jika slug lama dipakai lagi oleh tulisan lain, pengalihannya dilepas otomatis.
 - Tujuan yang dihapus/diturunkan ke draf menampilkan 404 biasa, dan ditandai di daftar Pengalihan.
+
+## 📝 Simpan otomatis & revisi (sejak 1.4.0)
+- **Simpan otomatis**: selama Anda menulis, editor menyimpan judul, isi, dan ringkasan setiap 30 detik (juga saat berpindah tab). Tulisan baru otomatis menjadi draf. Untuk tulisan yang sudah ada, yang disimpan adalah salinan terpisah, jadi versi yang tampil di situs tidak berubah sampai Anda menyimpannya sendiri.
+- Jika browser tertutup atau koneksi putus, buka lagi tulisannya: akan muncul pilihan **Pulihkan** atau **Abaikan**.
+- **Riwayat revisi**: setiap kali tulisan disimpan, versinya dicatat (30 versi terakhir per tulisan). Buka lewat tautan **revisi tersimpan** di panel *Publikasi*, lihat kata yang ditambah/dihapus, lalu klik **Pulihkan versi ini**. Versi yang diganti tetap ada di riwayat.
+- Yang dicatat: judul, isi, dan ringkasan. Kategori, tag, gambar unggulan, dan SEO tidak termasuk.
 
 ## 🔑 Lupa kata sandi & email (sejak 1.3.0)
 1. **Pengaturan → Email** → pilih **SMTP**, isi host, port, keamanan, nama pengguna, dan kata sandi akun email Anda. Simpan, lalu klik **Kirim email uji**.
@@ -192,6 +198,7 @@ cms/app/page-cache.php  cache halaman penuh & penghitung baca
 cms/app/frontend.php    router publik, komentar, feed, sitemap
 cms/app/redirects.php   pengalihan URL (otomatis & manual)
 cms/app/mail.php        kirim email (SMTP / mail())
+cms/app/revisions.php   revisi, simpan otomatis, perbandingan teks
 cms/app/password-reset.php  lupa kata sandi lewat email
 cms/app/migrations.php  migrasi skema database otomatis
 cms/admin/              panel admin (router ?p=halaman)

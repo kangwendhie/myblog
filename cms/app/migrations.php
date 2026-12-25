@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 defined('MB_ROOT') || exit;
 
-const MB_DB_VERSION = 4;
+const MB_DB_VERSION = 5;
 
 /** @return array<int, array<int, string|callable>>  versi => daftar langkah */
 function mb_migrations(): array
@@ -64,6 +64,21 @@ function mb_migrations(): array
                 UNIQUE KEY `uniq_token` (`token_hash`),
                 KEY `idx_user` (`user_id`),
                 KEY `idx_ip_time` (`ip`, `created_at`)
+            ) $engine",
+        ],
+        // 1.4.0 — revisi & simpan otomatis
+        5 => [
+            "CREATE TABLE IF NOT EXISTS `{p}revisions` (
+                `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `post_id` INT UNSIGNED NOT NULL,
+                `user_id` INT UNSIGNED NULL,
+                `kind` VARCHAR(10) NOT NULL DEFAULT 'revision',
+                `title` VARCHAR(255) NOT NULL DEFAULT '',
+                `content` LONGTEXT NOT NULL,
+                `excerpt` TEXT NOT NULL,
+                `created_at` DATETIME NOT NULL,
+                PRIMARY KEY (`id`),
+                KEY `idx_post_kind` (`post_id`, `kind`, `id`)
             ) $engine",
         ],
     ];

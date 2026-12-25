@@ -70,6 +70,7 @@ if (is_post()) {
     if (!$errors) {
         $slugMoved = false;
         if ($post) {
+            ensure_base_revision($post);
             db_update('posts', $data, (int) $post['id']);
             $pid = (int) $post['id'];
             // Slug berubah pada konten yang sudah publik -> URL lama dialihkan (301).
@@ -80,6 +81,8 @@ if (is_post()) {
             $data['created_at'] = now();
             $pid = db_insert('posts', $data);
         }
+        save_revision($pid, (int) $me['id'], $data);
+        delete_autosave($pid, (int) $me['id']);
         release_redirect_source($data['slug']);
         if (!$isPage) {
             $catIds = array_map('intval', (array) ($_POST['categories'] ?? []));
@@ -125,6 +128,25 @@ $tagsCsv = !$isNew && !$isPage ? implode(', ', array_column(post_terms((int) $po
 $featured = $post['featured_media_id'] ? q_one('SELECT * FROM {media} WHERE id = ?', [(int) $post['featured_media_id']]) : null;
 $authors = user_can('editor') ? q_all('SELECT id, display_name FROM {users} ORDER BY display_name') : [];
 $isPublished = $post['status'] === 'published';
+// Draf yang dibuat simpan-otomatis sebelum diberi judul: kosongkan judul & slug sementaranya.
+$untitled = !$isNew && !$errors && $post['status'] === 'draft' && $post['title'] === MB_UNTITLED;
+if ($untitled) {
+    $post['title'] = '';
+}
+
+// Versi simpan-otomatis yang lebih baru dari tulisan tersimpan?
+$autosave = null;
+$revCount = 0;
+if (!$isNew) {
+    $revCount = revision_count((int) $post['id']);
+    if (!$errors && ($as = get_autosave((int) $post['id'], (int) $me['id']))) {
+        if ($as['created_at'] >= (string) $post['updated_at'] && !revision_same($as, $post)) {
+            $autosave = $as;
+        } else {
+            delete_autosave((int) $post['id'], (int) $me['id']);
+        }
+    }
+}
 $previewUrl = $isNew ? '' : route_url((string) $post['slug']) . ($isPublished && !is_scheduled($post) ? '' : '?preview=1');
 [$sl, $st] = $isNew ? ['Baru', 'muted'] : status_label($post);
 
@@ -133,13 +155,27 @@ admin_header($isNew ? 'Tambah ' . strtolower($label) : 'Edit ' . strtolower($lab
 ?>
 <?php foreach ($errors as $err): ?><div class="alert alert-error"><?= e($err) ?></div><?php endforeach; ?>
 
-<form method="post" class="editor-layout" data-post-form data-unsaved>
+<?php if ($autosave): ?>
+  <div class="alert alert-info autosave-notice" data-autosave-notice>
+    <span>Ada versi simpan otomatis yang lebih baru dari tulisan ini (<?= e(time_ago($autosave['created_at'])) ?>).
+      <?php if (mb_strlen($autosave['title'])): ?>Judul: “<?= e(str_limit($autosave['title'], 60)) ?>”.<?php endif; ?></span>
+    <span class="autosave-actions">
+      <button type="button" class="btn btn-sm" data-autosave-restore>Pulihkan</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-autosave-discard>Abaikan</button>
+    </span>
+    <script type="application/json" data-autosave-data><?= json_encode(revision_fields($autosave), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+  </div>
+<?php endif; ?>
+
+<form method="post" class="editor-layout" data-post-form data-unsaved
+  action="<?= e(admin_url('post-edit', $isNew ? ['type' => $type] : ['id' => (int) $post['id']])) ?>"
+  data-autosave="<?= e(admin_url('autosave')) ?>" data-post-id="<?= (int) $post['id'] ?>" data-post-type="<?= e($type) ?>">
   <?= csrf_field() ?>
   <div class="editor-main">
     <input class="title-input" type="text" name="title" value="<?= e($post['title']) ?>" placeholder="Tambahkan judul" required data-title autofocus>
     <div class="slug-row">
       <span class="muted">Permalink:</span>
-      <span class="slug-prefix"><?= e(abs_url(route_url(''))) ?></span><input type="text" name="slug" value="<?= e($post['slug']) ?>" placeholder="otomatis-dari-judul" data-slug <?= $isNew ? 'data-auto' : '' ?>>
+      <span class="slug-prefix"><?= e(abs_url(route_url(''))) ?></span><input type="text" name="slug" value="<?= $untitled ? '' : e($post['slug']) ?>" placeholder="otomatis-dari-judul" data-slug <?= $isNew || $untitled ? 'data-auto' : '' ?>>
     </div>
 
     <div class="editor" data-editor>
@@ -175,7 +211,7 @@ admin_header($isNew ? 'Tambah ' . strtolower($label) : 'Edit ' . strtolower($lab
       </div>
       <div class="editor-area prose-admin" contenteditable="true" data-area data-placeholder="Mulai menulis…"><?= $post['content'] ?></div>
       <textarea name="content" class="editor-source" data-source hidden><?= e($post['content']) ?></textarea>
-      <div class="editor-status"><span data-wordcount>0 kata</span></div>
+      <div class="editor-status"><span data-wordcount>0 kata</span><span class="muted" data-autosave-status></span></div>
     </div>
 
     <section class="panel">
@@ -211,6 +247,9 @@ admin_header($isNew ? 'Tambah ' . strtolower($label) : 'Edit ' . strtolower($lab
             <select name="author_id">
               <?php foreach ($authors as $a): ?><option value="<?= (int) $a['id'] ?>" <?= (int) $a['id'] === (int) $post['author_id'] ? 'selected' : '' ?>><?= e($a['display_name']) ?></option><?php endforeach; ?>
             </select></label>
+        <?php endif; ?>
+        <?php if ($revCount > 0): ?>
+          <p class="muted small"><?= icon('history', 14) ?> <a href="<?= e(admin_url('revisions', ['id' => (int) $post['id']])) ?>"><?= $revCount ?> revisi tersimpan</a></p>
         <?php endif; ?>
         <?php if (!$isNew): ?><p class="muted small"><?= icon('eye', 14) ?> <?= number_format((int) $post['views'], 0, ',', '.') ?> kali dibaca</p><?php endif; ?>
       </div>

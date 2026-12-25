@@ -420,3 +420,93 @@
   });
   sync();
 })();
+
+/* ---------- Simpan otomatis tulisan ---------- */
+(function () {
+  var form = document.querySelector('form[data-autosave]');
+  if (!form || !window.MB) return;
+  var INTERVAL = 30000;
+  var url = form.getAttribute('data-autosave');
+  var status = form.querySelector('[data-autosave-status]');
+  var area = form.querySelector('[data-area]');
+  var src = form.querySelector('[data-source]');
+  var notice = document.querySelector('[data-autosave-notice]');
+  var busy = false, stopped = false, ctrl = null;
+
+  // Isi textarea selalu mengikuti editor visual (lihat sync()).
+  function snapshot() { return JSON.stringify([form.title.value, form.content.value, form.excerpt.value]); }
+  var last = snapshot();
+
+  function send(fields) {
+    var fd = new FormData();
+    fd.append('_csrf', window.MB.csrf);
+    fd.append('id', form.getAttribute('data-post-id'));
+    Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
+    ctrl = window.AbortController ? new AbortController() : null;
+    return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' }, signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.json(); })
+      .then(function (res) { if (!res.ok) throw new Error(res.error || ''); return res; });
+  }
+
+  function autosave() {
+    // Selama pemberitahuan pemulihan belum dijawab, jangan timpa versi lama.
+    if (busy || stopped || notice) return;
+    var snap = snapshot();
+    if (snap === last) return;
+    if (!form.title.value.trim() && !form.content.value.replace(/<[^>]*>|&nbsp;|\s/g, '')) return;
+    busy = true;
+    status.textContent = 'Menyimpan otomatis…';
+    send({ type: form.getAttribute('data-post-type'), title: form.title.value, content: form.content.value, excerpt: form.excerpt.value })
+      .then(function (res) {
+        last = snap;
+        status.textContent = 'Tersimpan otomatis ' + res.time;
+        if (res.edit_url && !stopped) {
+          // Tulisan baru kini punya draf: simpan berikutnya harus memperbaruinya, bukan membuat salinan.
+          form.setAttribute('data-post-id', res.id);
+          form.setAttribute('action', res.edit_url);
+          window.history.replaceState(null, '', res.edit_url);
+        }
+      })
+      .catch(function () { if (!stopped) status.textContent = 'Simpan otomatis gagal. Periksa koneksi atau login Anda.'; })
+      .then(function () { busy = false; });
+  }
+  setInterval(autosave, INTERVAL);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) autosave(); });
+
+  form.addEventListener('submit', function (e) {
+    if (e.defaultPrevented) return;
+    // Draf baru sedang dibuat: tunggu id-nya agar tidak tersimpan ganda.
+    if (busy && form.getAttribute('data-post-id') === '0' && !form._waited) {
+      e.preventDefault();
+      form._waited = true;
+      var btn = e.submitter, tries = 0;
+      var t = setInterval(function () {
+        if (busy && ++tries < 100) return;
+        clearInterval(t);
+        if (form.requestSubmit) form.requestSubmit(btn || undefined); else if (btn) btn.click(); else form.submit();
+      }, 100);
+      return;
+    }
+    stopped = true;
+    if (busy && ctrl) ctrl.abort();
+  });
+
+  if (notice) {
+    notice.querySelector('[data-autosave-restore]').addEventListener('click', function () {
+      var d = JSON.parse(notice.querySelector('[data-autosave-data]').textContent);
+      form.title.value = d.title;
+      form.excerpt.value = d.excerpt;
+      src.value = d.content;
+      area.innerHTML = d.content;
+      ['title', 'excerpt'].forEach(function (n) { form[n].dispatchEvent(new Event('input', { bubbles: true })); });
+      if (form._markDirty) form._markDirty();
+      last = snapshot();
+      notice.remove(); notice = null;
+      status.textContent = 'Versi simpan otomatis dipulihkan. Simpan tulisan untuk menerapkannya.';
+    });
+    notice.querySelector('[data-autosave-discard]').addEventListener('click', function () {
+      send({ action: 'discard' }).then(function () { notice.remove(); notice = null; })
+        .catch(function () { status.textContent = 'Gagal mengabaikan versi simpan otomatis.'; });
+    });
+  }
+})();
