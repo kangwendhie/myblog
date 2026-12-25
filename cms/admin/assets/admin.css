@@ -344,3 +344,24 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .inline-form input { flex: 1 1 240px; }
 .form-grid-top { align-items: start; }
 .field > label:first-child { font-weight: 600; font-size: 13.5px; }
+
+/* Simpan otomatis & revisi */
+.editor-status { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 16px; }
+.editor-status [data-autosave-status] { order: -1; margin-right: auto; }
+.autosave-notice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.autosave-actions { display: flex; gap: 8px; }
+.rev-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .rev-layout { grid-template-columns: 1fr; } .rev-list { max-height: 260px; } }
+.rev-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 70vh; overflow: auto; }
+.rev-list a { display: block; padding: 10px 12px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.rev-list a:hover { background: var(--accent-soft); }
+.rev-list a.is-active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.rev-list strong { display: block; font-size: 13.5px; }
+.diff { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 14px; line-height: 1.6; margin-bottom: 18px; }
+.diff-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); padding: 5px 12px 5px 0; overflow-wrap: anywhere; }
+.diff-row > span:first-child { text-align: center; color: var(--muted); user-select: none; }
+.diff-del { background: color-mix(in srgb, var(--bad) 9%, var(--surface)); }
+.diff-add { background: color-mix(in srgb, var(--ok) 9%, var(--surface)); }
+.diff-del del { text-decoration: none; background: color-mix(in srgb, var(--bad) 28%, transparent); border-radius: 3px; }
+.diff-add ins { text-decoration: none; background: color-mix(in srgb, var(--ok) 28%, transparent); border-radius: 3px; }
+.diff-skip { color: var(--muted); font-size: 12.5px; background: color-mix(in srgb, var(--muted) 7%, var(--surface)); }

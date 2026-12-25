@@ -40,6 +40,7 @@ if (is_post()) {
                     q('DELETE FROM {post_terms} WHERE post_id = ?', [$id]);
                     q('DELETE FROM {comments} WHERE post_id = ?', [$id]);
                     q('DELETE FROM {redirects} WHERE post_id = ?', [$id]);
+                    q('DELETE FROM {revisions} WHERE post_id = ?', [$id]);
                     q('DELETE FROM {posts} WHERE id = ?', [$id]);
                     $done++;
                 }

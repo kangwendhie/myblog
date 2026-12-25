@@ -8,7 +8,7 @@ declare(strict_types=1);
 if (!defined('MB_ROOT')) {
     define('MB_ROOT', dirname(__DIR__));
 }
-const MB_VERSION = '1.3.0';
+const MB_VERSION = '1.4.0';
 
 if (PHP_VERSION_ID < 80000) {
     http_response_code(500);
@@ -42,6 +42,7 @@ require MB_ROOT . '/app/migrations.php';
 require MB_ROOT . '/app/redirects.php';
 require MB_ROOT . '/app/mail.php';
 require MB_ROOT . '/app/password-reset.php';
+require MB_ROOT . '/app/revisions.php';
 require_once MB_ROOT . '/app/page-cache.php';
 
 set_exception_handler(static function (Throwable $e) use ($mbDebug): void {

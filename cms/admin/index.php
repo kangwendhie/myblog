@@ -35,6 +35,8 @@ $routes = [
     'dashboard'  => ['dashboard.php', 'author'],
     'posts'      => ['posts.php', 'author'],
     'post-edit'  => ['post-edit.php', 'author'],
+    'autosave'   => ['autosave.php', 'author'],
+    'revisions'  => ['revisions.php', 'author'],
     'terms'      => ['terms.php', 'editor'],
     'media'      => ['media.php', 'author'],
     'media-api'  => ['media-api.php', 'author'],
@@ -56,7 +58,7 @@ if (is_post()) {
     verify_csrf();
     // Setiap perubahan dari panel admin dapat memengaruhi halaman publik:
     // kosongkan cache halaman setelah permintaan selesai.
-    if ($page !== 'media-api') {
+    if (!in_array($page, ['media-api', 'autosave'], true)) {
         register_shutdown_function('mb_page_cache_purge');
     }
 }
