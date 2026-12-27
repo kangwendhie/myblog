@@ -510,3 +510,53 @@
     });
   }
 })();
+
+/* ---------- Backup & impor ---------- */
+(function () {
+  document.querySelectorAll('input[data-max-bytes]').forEach(function (i) {
+    i.addEventListener('change', function () {
+      var big = i.files[0] && i.files[0].size > Number(i.getAttribute('data-max-bytes'));
+      i.setCustomValidity(big ? 'Berkas melebihi batas unggah server.' : '');
+      if (big) i.reportValidity();
+    });
+  });
+
+  var box = document.querySelector('[data-import]');
+  var btn = box && box.querySelector('[data-import-run]');
+  if (!btn) return;
+  var status = box.querySelector('[data-import-status]'), bar = box.querySelector('progress');
+  var token = document.querySelector('meta[name=csrf-token]').content;
+  var label = { posts: 'Mengimpor tulisan', images: 'Mengunduh gambar', links: 'Merapikan tautan' };
+  var running = false, retries = 0;
+
+  function step() {
+    var fd = new FormData();
+    fd.append('action', 'import-step');
+    fd.append('id', box.getAttribute('data-import'));
+    fetch(box.getAttribute('data-url'), { method: 'POST', body: fd, headers: { 'X-CSRF-Token': token } })
+      .then(function (r) {
+        return r.json().catch(function () { throw new Error('Server menjawab HTTP ' + r.status + '.'); });
+      })
+      .then(function (d) {
+        if (!d.ok) { retries = 99; throw new Error(d.error); }
+        retries = 0;
+        Object.keys(d.stat).forEach(function (k) {
+          var el = box.querySelector('[data-st="' + k + '"]');
+          if (el) el.textContent = d.stat[k];
+        });
+        if (d.phase === 'done') { running = false; location.href = location.href.replace('&run=1', ''); return; }
+        bar.max = Math.max(1, d.total); bar.value = d.pos;
+        status.textContent = label[d.phase] + '… ' + d.pos + ' dari ' + d.total;
+        step();
+      })
+      .catch(function (e) {
+        if (++retries <= 3) { setTimeout(step, 3000 * retries); return; }
+        running = false; btn.hidden = false;
+        status.textContent = 'Terhenti: ' + e.message;
+      });
+  }
+  function run() { if (running) return; running = true; retries = 0; btn.hidden = true; status.textContent = 'Memulai…'; step(); }
+  btn.addEventListener('click', run);
+  window.addEventListener('beforeunload', function (e) { if (running) e.preventDefault(); });
+  if (box.hasAttribute('data-autorun')) run();
+})();

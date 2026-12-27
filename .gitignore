@@ -9,3 +9,7 @@ cms/uploads/*
 !cms/uploads/index.html
 # Hasil build sementara
 dist/.build/
+cms/storage/backups/*
+!cms/storage/backups/.gitkeep
+cms/storage/import/*
+!cms/storage/import/.gitkeep

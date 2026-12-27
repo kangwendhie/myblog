@@ -44,6 +44,16 @@ function handle_upload(array $file, int $userId): array
         throw new RuntimeException("Ukuran file maksimal {$maxMb} MB.");
     }
 
+    return store_media_file($tmp, (string) ($file['name'] ?? 'file'), $userId);
+}
+
+/**
+ * Simpan sebuah berkas (hasil unggahan atau impor) ke pustaka media.
+ * Jenis berkas ditentukan dari isinya, bukan dari namanya.
+ */
+function store_media_file(string $tmp, string $name, int $userId): array
+{
+    $size = (int) filesize($tmp);
     $info = @getimagesize($tmp);
     $isPdf = false;
     if ($info && isset(MB_IMAGE_TYPES[$info[2]])) {
@@ -62,11 +72,11 @@ function handle_upload(array $file, int $userId): array
     if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
         throw new RuntimeException('Folder uploads tidak dapat ditulis. Periksa izin folder.');
     }
-    $original = pathinfo((string) ($file['name'] ?? 'file'), PATHINFO_FILENAME);
+    $original = pathinfo($name, PATHINFO_FILENAME);
     $base = substr(slugify($original, 'file'), 0, 60) . '-' . bin2hex(random_bytes(3));
     $filename = $base . '.' . $ext;
     $dest = $dir . '/' . $filename;
-    if (!move_uploaded_file($tmp, $dest)) {
+    if (!(is_uploaded_file($tmp) ? move_uploaded_file($tmp, $dest) : rename($tmp, $dest))) {
         throw new RuntimeException('Gagal memindahkan file ke folder uploads.');
     }
     @chmod($dest, 0644);
@@ -99,7 +109,7 @@ function handle_upload(array $file, int $userId): array
     }
 
     $row = [
-        'filename'    => mb_substr((string) ($file['name'] ?? $filename), 0, 190),
+        'filename'    => mb_substr($name !== '' ? $name : $filename, 0, 190),
         'path'        => $sub . '/' . $filename,
         'thumb'       => $thumb,
         'mime'        => $mime,

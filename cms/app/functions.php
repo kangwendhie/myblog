@@ -526,6 +526,14 @@ function human_size(int $bytes): string
     return round($size, $i ? 1 : 0) . ' ' . $units[$i];
 }
 
+/** "50M" (php.ini) -> byte; 0 = tanpa batas. */
+function ini_bytes(string $v): int
+{
+    $v = trim($v);
+    $n = (int) $v;
+    return $n * (['k' => 1024, 'm' => 1048576, 'g' => 1073741824][strtolower(substr($v, -1))] ?? 1);
+}
+
 function json_response(mixed $data, int $code = 200): void
 {
     http_response_code($code);

@@ -45,6 +45,7 @@ $routes = [
     'user-edit'  => ['user-edit.php', 'admin'],
     'profile'    => ['profile.php', 'author'],
     'settings'   => ['settings.php', 'admin'],
+    'tools'      => ['tools.php', 'admin'],
     'redirects'  => ['redirects.php', 'editor'],
 ];
 
@@ -55,6 +56,11 @@ if (!isset($routes[$page])) {
 [$file, $role] = $routes[$page];
 $me = require_login($role);
 if (is_post()) {
+    // Unggahan melebihi post_max_size: PHP membuang seluruh isi form, termasuk token CSRF.
+    if ($page === 'tools' && !$_POST && !$_FILES && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        flash('Berkas melebihi batas unggah server (' . ini_get('post_max_size') . '). Unggah lewat File Manager, lihat petunjuk di halaman ini.', 'error');
+        redirect(admin_url('tools', ['tab' => ($_GET['tab'] ?? '') === 'import' ? 'import' : 'backup']));
+    }
     verify_csrf();
     // Setiap perubahan dari panel admin dapat memengaruhi halaman publik:
     // kosongkan cache halaman setelah permintaan selesai.

@@ -28,6 +28,8 @@ function icon(string $name, int $size = 18): string
         'eye'       => '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
         'edit'      => '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
         'upload'    => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+        'archive'   => '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/>',
+        'download'  => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
         'check'     => '<path d="M20 6 9 17l-5-5"/>',
         'redirect'  => '<path d="M4 7h11a5 5 0 0 1 0 10H9"/><path d="m12 14-3 3 3 3"/><path d="M4 7l3-3M4 7l3 3"/>',
         'moon'      => '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
@@ -66,6 +68,7 @@ function admin_header(string $title, string $active = '', string $actions = ''):
         ['comments', 'Komentar', 'comments', admin_url('comments'), 'editor'],
         ['redirects', 'Pengalihan', 'redirect', admin_url('redirects'), 'editor'],
         ['users', 'Pengguna', 'users', admin_url('users'), 'admin'],
+        ['tools', 'Backup & Impor', 'archive', admin_url('tools'), 'admin'],
         ['settings', 'Pengaturan', 'settings', admin_url('settings'), 'admin'],
         ['profile', 'Profil saya', 'user', admin_url('profile'), 'author'],
     ];

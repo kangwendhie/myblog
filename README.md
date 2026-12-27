@@ -143,8 +143,26 @@ Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Ngin
 | Dipasang di subfolder (mis. `/blog`) | Didukung. Di aturan rewrite ganti `location /` menjadi `location /blog/ { try_files $uri $uri/ /blog/index.php?$query_string; }` dan sesuaikan prefix `location ^~ /blog/app/` dst. |
 
 ## 🔄 Memperbarui & backup
-- **Backup**: aaPanel → *Cron* → tambahkan *Backup Site* dan *Backup Database* terjadwal. Yang perlu dicadangkan: database + folder `uploads/` + `app/config.php`.
+- **Backup**: menu **Backup & Impor** di panel admin, lihat bagian di bawah. Simpan juga salinan `app/config.php` secara terpisah karena berkas itu tidak ikut.
 - **Update**: timpa semua file kecuali `app/config.php` dan `uploads/`, jangan unggah ulang folder `install/`. Perubahan database (mis. tabel pengalihan di 1.1.0, kolom varian gambar di 1.2.0, tabel reset kata sandi di 1.3.0, tabel revisi di 1.4.0) diterapkan **otomatis** saat situs pertama kali dibuka setelah update.
+
+## 💾 Backup & pemulihan (sejak 1.5.0)
+- **Backup & Impor → Buat backup sekarang** menghasilkan satu ZIP berisi tulisan, komentar, pengguna, pengaturan, dan gambar. Unduh dan simpan di luar server. Butuh ekstensi PHP `zip`.
+- **Terjadwal**: aaPanel → *Cron* → *Shell Script*, isi perintah yang ditampilkan di halaman itu (`php …/app/backup-cli.php --keep=7`). Bila server punya beberapa versi PHP, pakai path lengkap, mis. `/www/server/php/83/bin/php`.
+- **Pulihkan** mengganti seluruh isi situs dengan isi backup. Data sebelumnya dicadangkan dulu sebagai `sebelum-pulih-…zip` (tanpa gambar; gambar yang ada tidak dihapus). Bila gagal, database tidak berubah.
+- **Pindah server**: pasang MyBlog CMS di server baru, unggah ZIP, lalu pulihkan. Kata sandi SMTP perlu diisi ulang.
+- Berkas lebih besar dari batas unggah: taruh di `storage/backups/` lewat File Manager.
+- Backup memuat data pengguna. Jangan dibagikan, dan hanya pulihkan berkas yang Anda percaya.
+
+## 📥 Impor dari WordPress (sejak 1.5.0)
+1. Di WordPress: *Alat → Ekspor → Semua konten*, unduh berkas `.xml`.
+2. **Backup & Impor → Impor WordPress**: unggah, periksa ringkasan, lalu **Mulai impor**. Berkas besar bisa ditaruh di `storage/import/`.
+3. Biarkan situs lama tetap online sampai gambar selesai diunduh. Bila domainnya sudah pindah, salin `wp-content/uploads` ke `storage/import/uploads`; gambar diambil dari sana.
+
+- Ikut: tulisan, halaman, kategori, tag, komentar, gambar, gambar unggulan, serta judul/deskripsi SEO Yoast dan Rank Math. URL lama dialihkan 301.
+- Tulisan pribadi atau berkata sandi menjadi draf. Impor yang diulang tidak menggandakan tulisan.
+- Tidak ikut: menu, widget, tema, plugin, jenis konten khusus, dan shortcode plugin (tampil sebagai teks).
+- Gambar hanya diunduh dari alamat publik. Untuk server di jaringan lokal, tambahkan `'import_allow_private' => true` di `app/config.php`.
 
 ## 🔀 Pengalihan URL (sejak 1.1.0)
 - **Otomatis**: ganti slug tulisan, halaman, kategori, atau tag yang sudah terbit, maka URL lama langsung dialihkan 301 ke URL baru. Pengalihan menyimpan *ID konten*, bukan URL, jadi slug yang diubah berkali-kali tetap langsung menuju URL terbaru tanpa rantai.

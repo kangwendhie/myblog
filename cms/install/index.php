@@ -40,6 +40,7 @@ function requirements(): array
         ['Ekstensi DOM / libxml (sanitasi HTML)', extension_loaded('dom') && class_exists('DOMDocument'), true],
         ['Ekstensi JSON', function_exists('json_encode'), true],
         ['Ekstensi GD (thumbnail gambar)', extension_loaded('gd'), false],
+        ['Ekstensi zip (backup)', extension_loaded('zip'), false],
         ['Ekstensi intl (slug untuk huruf non-latin)', extension_loaded('intl'), false],
         ['Ekstensi exif (rotasi foto ponsel)', extension_loaded('exif'), false],
         ['Folder app/ dapat ditulis (untuk config.php)', $w('app'), true],

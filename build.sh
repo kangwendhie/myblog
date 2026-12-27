@@ -13,7 +13,8 @@ fi
 
 rm -rf "$BUILD" && mkdir -p "$BUILD"
 rsync -a --exclude 'app/config.php' --exclude 'storage/installed.lock' --exclude 'storage/logs/*.log' \
-      --exclude 'uploads/20*' cms/ "$BUILD/"
+      --exclude 'uploads/20*' \
+      --exclude 'storage/backups/*.zip' --exclude 'storage/import/[!.]*' cms/ "$BUILD/"
 mkdir -p "$BUILD/aapanel"
 cp aapanel/nginx-rewrite.conf aapanel/setup.sh "$BUILD/aapanel/"
 cp README.md "$BUILD/PANDUAN-INSTALASI.md"
