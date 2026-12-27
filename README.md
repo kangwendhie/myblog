@@ -41,7 +41,7 @@ Semua ekstensi wajib sudah aktif secara bawaan pada PHP 8.x di aaPanel.
 
 ## 📦 Isi paket
 
-Unduh **`dist/myblog-cms-1.4.0.zip`**. Isinya (diekstrak langsung ke root situs):
+Unduh **`dist/myblog-cms-1.5.0.zip`**. Isinya (diekstrak langsung ke root situs):
 
 ```
 index.php            ← front controller (semua URL publik)
@@ -79,7 +79,7 @@ Di aaPanel buka **App Store** → pasang **Nginx**, **MySQL** (atau MariaDB), da
 ### 3. Unggah & ekstrak paket
 1. **Files** → buka `/www/wwwroot/blog.domainanda.com/`.
 2. Hapus file bawaan `index.html` dan `404.html` (jangan hapus `.user.ini`).
-3. **Upload** → pilih `myblog-cms-1.4.0.zip`.
+3. **Upload** → pilih `myblog-cms-1.5.0.zip`.
 4. Klik kanan file ZIP → **Unzip** → ekstrak ke folder yang sama.
 5. Pastikan `index.php` berada langsung di `/www/wwwroot/blog.domainanda.com/index.php` (bukan di subfolder).
 
@@ -115,11 +115,11 @@ Selesai! 🎉 Panel admin: `https://blog.domainanda.com/admin/`
 Setelah langkah 1–2 (situs & database dibuat di aaPanel):
 
 ```bash
-cd /root && unzip -o myblog-cms-1.4.0.zip -d myblog-pkg
+cd /root && unzip -o myblog-cms-1.5.0.zip -d myblog-pkg
 ```
 
 ```bash
-bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.4.0.zip
+bash /root/myblog-pkg/aapanel/setup.sh blog.domainanda.com /root/myblog-cms-1.5.0.zip
 ```
 
 Skrip mengekstrak paket ke `/www/wwwroot/<domain>`, memasang aturan rewrite Nginx, mengatur izin `www:www`, lalu me-reload Nginx. Lanjutkan ke langkah 6.
